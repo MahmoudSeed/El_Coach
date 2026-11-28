@@ -353,8 +353,17 @@
                     </div>
                 </div>
 
-                <div class="mt-6 pt-5 border-t border-slate-800 text-center text-xs text-gray-400 relative z-10">
-                    <span data-i18n="login_footer">للاشتراك والحصول على حساب، اختر تبويب «اشتراك عميل جديد» بالأعلى أو تواصل مع الكوتش عبر واتساب.</span>
+                <div class="mt-6 pt-5 border-t border-slate-800 text-center text-xs text-gray-400 relative z-10 space-y-2.5">
+                    <span class="block" data-i18n="login_footer">للاشتراك والحصول على حساب، اختر تبويب «اشتراك عميل جديد» بالأعلى أو تواصل مع الكوتش عبر واتساب.</span>
+                    <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold pt-1">
+                        <a href="?policy=terms" onclick="event.preventDefault();IronApp.openLegalModal('terms')" class="text-emerald-400 hover:underline" data-i18n="legal_terms_link">الشروط والأحكام</a>
+                        <span class="text-slate-600">•</span>
+                        <a href="?policy=refund" onclick="event.preventDefault();IronApp.openLegalModal('refund')" class="text-emerald-400 hover:underline" data-i18n="legal_refund_link">سياسة الاسترجاع</a>
+                        <span class="text-slate-600">•</span>
+                        <a href="?policy=privacy" onclick="event.preventDefault();IronApp.openLegalModal('privacy')" class="text-emerald-400 hover:underline" data-i18n="legal_privacy_link">سياسة الخصوصية</a>
+                        <span class="text-slate-600">•</span>
+                        <a href="?policy=contact" onclick="event.preventDefault();IronApp.openLegalModal('contact')" class="text-emerald-400 hover:underline" data-i18n="legal_contact_link">تواصل معنا</a>
+                    </div>
                 </div>
             </div>
         </section>
@@ -944,6 +953,15 @@
                     <div class="text-[10px] text-gray-400">Train Hard • Stay Focused • Be Strong</div>
                 </div>
             </div>
+            <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold">
+                <a href="?policy=terms" onclick="event.preventDefault();IronApp.openLegalModal('terms')" class="text-emerald-400 hover:underline" data-i18n="legal_terms_link">الشروط والأحكام</a>
+                <span class="text-slate-600">•</span>
+                <a href="?policy=refund" onclick="event.preventDefault();IronApp.openLegalModal('refund')" class="text-emerald-400 hover:underline" data-i18n="legal_refund_link">سياسة الاسترجاع</a>
+                <span class="text-slate-600">•</span>
+                <a href="?policy=privacy" onclick="event.preventDefault();IronApp.openLegalModal('privacy')" class="text-emerald-400 hover:underline" data-i18n="legal_privacy_link">سياسة الخصوصية</a>
+                <span class="text-slate-600">•</span>
+                <a href="?policy=contact" onclick="event.preventDefault();IronApp.openLegalModal('contact')" class="text-emerald-400 hover:underline" data-i18n="legal_contact_link">تواصل معنا</a>
+            </div>
             <div class="text-[11px] font-bold text-gray-400">
                 <span data-i18n="brand_footer_sub">منصة التدريب والتغذية الأونلاين المعتمدة</span> • v3.2
             </div>
@@ -1480,6 +1498,24 @@
                 <button onclick="IronApp.confirmRenewalPayment()" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-emerald-500/20 hover:opacity-90 transition" data-i18n="modal_renew_submit">
                     إرسال الإيصال للمراجعة وتأكيد التحويل ✅
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 9. نافذة السياسات القانونية والتواصل (الشروط والأحكام، سياسة الاسترجاع، الخصوصية، تواصل معنا) -->
+    <div id="legalPolicyModal" class="modal-overlay">
+        <div class="modal-container p-4 sm:p-6 max-w-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4 gap-2">
+                <h3 class="text-base font-black text-white" data-i18n="legal_modal_title">السياسات القانونية والدعم</h3>
+                <button type="button" onclick="closeModal('legalPolicyModal')" class="text-gray-400 hover:text-white text-lg px-2 py-0.5">✕</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 mb-4" id="legalPolicyTabs">
+                <button type="button" data-policy-tab="terms" onclick="IronApp.renderLegalPolicyTab('terms')" class="px-3 py-1.5 rounded-xl text-xs font-black border transition" data-i18n="legal_terms_link">الشروط والأحكام</button>
+                <button type="button" data-policy-tab="refund" onclick="IronApp.renderLegalPolicyTab('refund')" class="px-3 py-1.5 rounded-xl text-xs font-black border transition" data-i18n="legal_refund_link">سياسة الاسترجاع</button>
+                <button type="button" data-policy-tab="privacy" onclick="IronApp.renderLegalPolicyTab('privacy')" class="px-3 py-1.5 rounded-xl text-xs font-black border transition" data-i18n="legal_privacy_link">سياسة الخصوصية</button>
+                <button type="button" data-policy-tab="contact" onclick="IronApp.renderLegalPolicyTab('contact')" class="px-3 py-1.5 rounded-xl text-xs font-black border transition" data-i18n="legal_contact_link">تواصل معنا</button>
+            </div>
+            <div id="legalPolicyBody" class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 sm:p-5 text-xs text-gray-200 leading-relaxed space-y-3 max-h-[60vh] overflow-y-auto">
             </div>
         </div>
     </div>

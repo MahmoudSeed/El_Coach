@@ -95,6 +95,11 @@ const IronApp = {
             this.renderAppViews(user);
         }
 
+        const policyTarget = (urlParams.get("policy") || window.location.hash.replace(/^#/, "") || "").toLowerCase();
+        if (["terms", "refund", "privacy", "contact"].includes(policyTarget)) {
+            this.openLegalModal(policyTarget);
+        }
+
         // تحديث حالة الاشتراك عند العودة للتطبيق بعد غياب
         document.addEventListener("visibilitychange", async () => {
             if (!document.hidden) {
@@ -153,6 +158,11 @@ const IronApp = {
         const gymModal = document.getElementById("liveGymModal");
         if (gymModal && gymModal.classList.contains("active") && typeof IronLiveGym !== "undefined" && (IronLiveGym.currentWorkout || IronLiveGym.activeSession)) {
             IronLiveGym.renderLiveGymModal();
+        }
+
+        const legalModal = document.getElementById("legalPolicyModal");
+        if (legalModal && legalModal.classList.contains("active")) {
+            this.renderLegalPolicyTab(this.activeLegalTab || "terms");
         }
 
         if (notify) {
@@ -2813,6 +2823,118 @@ const IronApp = {
 
     showAuthScreen() {
         IronAuth.logout();
+    },
+
+    activeLegalTab: "terms",
+
+    openLegalModal(tab = "terms") {
+        this.renderLegalPolicyTab(tab);
+        openModal("legalPolicyModal");
+    },
+
+    renderLegalPolicyTab(tab = "terms") {
+        const cleanTab = ["terms", "refund", "privacy", "contact"].includes(tab) ? tab : "terms";
+        this.activeLegalTab = cleanTab;
+
+        document.querySelectorAll("#legalPolicyTabs [data-policy-tab]").forEach(btn => {
+            const isSel = btn.getAttribute("data-policy-tab") === cleanTab;
+            btn.className = isSel
+                ? "px-3 py-1.5 rounded-xl text-xs font-black border border-emerald-500 bg-emerald-500 text-slate-950 transition"
+                : "px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-950/70 text-gray-300 hover:border-slate-500 transition";
+        });
+
+        const body = document.getElementById("legalPolicyBody");
+        if (!body) return;
+
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const cfg = typeof getAppConfig === "function" ? getAppConfig() : IronConfig;
+        const ci = cfg.coachInfo || {};
+        const sp = cfg.subscriptionPrice || {};
+        const curr = isEn ? "SAR" : (sp.currency || "ر.س");
+        const waDigits = String(ci.whatsapp || "966563055827").replace(/\D/g, "");
+        const displayPhone = ci.phone || `+${waDigits}`;
+
+        const sections = isEn ? {
+            terms: `
+                <h4 class="text-sm font-black text-emerald-400">Terms &amp; Conditions — IronCoach Pro</h4>
+                <p>Welcome to <strong>IronCoach Pro</strong>, a digital online coaching platform providing personalized workout plans, nutrition/macro schedules, and progress tracking.</p>
+                <ul class="list-disc ps-5 space-y-1.5">
+                    <li><strong>Plans &amp; Pricing:</strong> 1-Day Trial (${sp.trialDay ?? 1} ${curr}), 1 Month (${sp.monthly ?? 139} ${curr}), 2 Months (${sp.twoMonths ?? 239} ${curr}), and 3 Months (${sp.threeMonths ?? 299} ${curr}).</li>
+                    <li><strong>Personal Account Use:</strong> Subscriptions grant single-user access and may not be shared or resold.</li>
+                    <li><strong>Health Notice:</strong> Training and meal guidance are for general fitness and educational purposes. Subscribers with chronic conditions or recent surgery must consult a physician prior to exercising.</li>
+                    <li><strong>Payment &amp; Activation:</strong> Subscriptions activate immediately upon verified online payment or upon coach review of manual transfer receipts.</li>
+                </ul>
+            `,
+            refund: `
+                <h4 class="text-sm font-black text-emerald-400">Refund &amp; Cancellation Policy</h4>
+                <p>We strive to ensure transparent and fair digital coaching service standards in line with Saudi e-commerce practices:</p>
+                <ul class="list-disc ps-5 space-y-1.5">
+                    <li><strong>Before Activation / Plan Delivery:</strong> Full 100% refund is available if requested within 24 hours of payment and prior to custom plan activation.</li>
+                    <li><strong>After Digital Plan Activation:</strong> Within 3 days of activation, a partial or full refund may be approved in cases of unresolved technical failure (within 48h) or documented medical reason preventing training.</li>
+                    <li><strong>Cancellation:</strong> Memberships are prepaid periods with no hidden automatic renewals unless explicitly initiated by the client.</li>
+                    <li><strong>Processing Time:</strong> Approved card, Apple Pay, Mada, Tabby, or Tamara refunds are processed within 3–5 business days (bank settlement takes 7–14 business days).</li>
+                </ul>
+            `,
+            privacy: `
+                <h4 class="text-sm font-black text-emerald-400">Privacy Policy &amp; Data Protection</h4>
+                <ul class="list-disc ps-5 space-y-1.5">
+                    <li><strong>Data Collected:</strong> Name, username, phone number, optional email, and fitness metrics (age, weight, height, goals, workout and meal logs) solely to customize your coaching plan.</li>
+                    <li><strong>Data Isolation:</strong> Client accounts are strictly isolated so your logs and plans remain private between you and your coach.</li>
+                    <li><strong>Payment Security:</strong> Electronic payments are processed via licensed, PCI-DSS compliant payment gateways. We never store card numbers or CVV codes.</li>
+                    <li><strong>Account Rights:</strong> You may request data updates or account deletion anytime via our Contact Us channel.</li>
+                </ul>
+            `,
+            contact: `
+                <h4 class="text-sm font-black text-emerald-400">Contact Us &amp; Platform Support</h4>
+                <p><strong>Service:</strong> IronCoach Pro — Digital Sports Coaching &amp; Nutrition Platform</p>
+                <p><strong>Support Hours:</strong> Daily, 10:00 AM – 10:00 PM (KSA Time)</p>
+                <div class="pt-2 flex flex-wrap gap-2">
+                    <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs hover:bg-emerald-400 transition">💬 WhatsApp: +${waDigits}</a>
+                    <a href="tel:${displayPhone}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs border border-slate-700 hover:bg-slate-700 transition" dir="ltr">📞 ${displayPhone}</a>
+                </div>
+            `
+        } : {
+            terms: `
+                <h4 class="text-sm font-black text-emerald-400">الشروط والأحكام — منصة أيرون كوتش برو</h4>
+                <p>تقدم منصة <strong>أيرون كوتش برو (IronCoach Pro)</strong> خدمات رقمية عبر الإنترنت تشمل تصميم خطط التمرين الرياضية، الجداول الغذائية المحسوبة، والمتابعة الإلكترونية مع المدرب.</p>
+                <ul class="list-disc ps-5 space-y-1.5">
+                    <li><strong>الباقات والأسعار:</strong> باقة التجربة ليوم واحد (${sp.trialDay ?? 1} ${curr})، باقة شهر واحد (${sp.monthly ?? 139} ${curr})، باقة شهرين (${sp.twoMonths ?? 239} ${curr})، وباقة 3 شهور (${sp.threeMonths ?? 299} ${curr}).</li>
+                    <li><strong>استخدام الحساب:</strong> الاشتراك شخصي لمستفيد واحد فقط ولا يجوز مشاركته أو إعادة بيعه.</li>
+                    <li><strong>التنويه الصحي:</strong> الخطط الرياضية والغذائية ذات طابع إرشادي ولياقي؛ ويُشترط لمن يعاني من حالات صحية أو عمليات جراحية استشارة الطبيب المختص قبل البدء.</li>
+                    <li><strong>تفعيل الاشتراك:</strong> يتم تفعيل الاشتراك تلقائياً فور نجاح الدفع الإلكتروني أو بعد مراجعة الكوتش لإيصال التحويل البنكي.</li>
+                </ul>
+            `,
+            refund: `
+                <h4 class="text-sm font-black text-emerald-400">سياسة الاسترجاع والإلغاء</h4>
+                <p>نلتزم بالشفافية وحفظ حقوق المشترك وفق أنظمة التجارة الإلكترونية:</p>
+                <ul class="list-disc ps-5 space-y-1.5">
+                    <li><strong>قبل تفعيل الاشتراك وتسليم الخطة:</strong> يحق للعميل استرجاع المبلغ كاملاً بنسبة 100% خلال 24 ساعة من الدفع طالما لم يتم تفعيل الخطة المخصصة.</li>
+                    <li><strong>بعد التفعيل واستلام الخطة الرقمية:</strong> يمكن طلب الإلغاء أو الاسترجاع خلال 3 أيام من التفعيل في حال وجود عطل تقني متعذر حله خلال 48 ساعة أو عذر طبي موثق يمنع التمرين.</li>
+                    <li><strong>التجديد والإلغاء:</strong> الباقات مدفوعة مسبقاً لمدتها المحددة ولا يتم خصم أي رسوم مستقبلية تلقائياً دون طلب العميل.</li>
+                    <li><strong>مدة استرداد المبالغ:</strong> تُرفع طلبات الاسترجاع لوسيلة الدفع الأصلية (مدى / Apple Pay / البطاقة / تابي / تمارا) خلال 3–5 أيام عمل، ويصل المبلغ لحساب العميل حسب سياسة بنكه خلال 7–14 يوم عمل.</li>
+                </ul>
+            `,
+            privacy: `
+                <h4 class="text-sm font-black text-emerald-400">سياسة الخصوصية وحماية البيانات</h4>
+                <ul class="list-disc ps-5 space-y-1.5">
+                    <li><strong>البيانات المجمعة:</strong> نجمع الاسم، اسم المستخدم، رقم الجوال، البريد الإلكتروني (إن وُجد)، والقياسات البدنية (الوزن، الطول، العمر، الهدف، سجل التمارين والوجبات) لغرض إعداد خطتك التدريبية ومتابعتك فقط.</li>
+                    <li><strong>سرية الحسابات:</strong> جميع بيانات المشترك معزولة تماماً ولا يطلع عليها أي متدرب آخر.</li>
+                    <li><strong>أمان المدفوعات:</strong> تتم عمليات الدفع الإلكتروني عبر بوابات مرخصة ومشفرة، ولا تخزن المنصة بيانات البطاقات البنكية أو رمز الأمان (CVV) إطلاقاً.</li>
+                    <li><strong>حقوق العميل:</strong> يمكنك طلب تعديل بياناتك أو حذف حسابك في أي وقت عبر التواصل مع الدعم.</li>
+                </ul>
+            `,
+            contact: `
+                <h4 class="text-sm font-black text-emerald-400">تواصل معنا وخدمة العملاء</h4>
+                <p><strong>الخدمة:</strong> منصة أيرون كوتش برو — خدمات التدريب الرياضي والتغذية الرقمية أونلاين</p>
+                <p><strong>ساعات الدعم الفني:</strong> يومياً من 10:00 صباحاً حتى 10:00 مساءً بتوقيت المملكة العربية السعودية</p>
+                <div class="pt-2 flex flex-wrap gap-2">
+                    <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs hover:bg-emerald-400 transition">💬 واتساب الدعم: +${waDigits}</a>
+                    <a href="tel:${displayPhone}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs border border-slate-700 hover:bg-slate-700 transition" dir="ltr">📞 ${displayPhone}</a>
+                </div>
+            `
+        };
+
+        body.innerHTML = sections[cleanTab] || sections.terms;
     },
 
     // إضافة وجبة مخصصة

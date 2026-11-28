@@ -435,7 +435,12 @@ const IronI18n = {
             tap_instant_btn: "💳 الدفع الإلكتروني الفوري وتفعيل الاشتراك تلقائياً ⚡",
             tap_not_configured: "بوابة Tap بانتظار إضافة TAP_SECRET_KEY في إعدادات Supabase — يمكنك التحويل اليدوي ورفع الإيصال أدناه مؤقتاً.",
             tap_return_activated: "تم الدفع وتفعيل اشتراكك فوراً! مرحباً بك 🔥",
-            tap_return_checking: "تم استلام عودتك من بوابة الدفع — جاري تأكيد التفعيل خلال ثوانٍ..."
+            tap_return_checking: "تم استلام عودتك من بوابة الدفع — جاري تأكيد التفعيل خلال ثوانٍ...",
+            legal_modal_title: "الشروط والسياسات والتواصل",
+            legal_terms_link: "الشروط والأحكام",
+            legal_refund_link: "سياسة الاسترجاع",
+            legal_privacy_link: "سياسة الخصوصية",
+            legal_contact_link: "تواصل معنا"
         },
         en: {
             brand_name: "IronCoach",
@@ -858,7 +863,12 @@ const IronI18n = {
             tap_instant_btn: "💳 Pay Online & Auto-Activate Instantly ⚡",
             tap_not_configured: "Tap Payments is waiting for TAP_SECRET_KEY in Supabase Secrets — you can use manual transfer & receipt below for now.",
             tap_return_activated: "Payment confirmed and subscription activated instantly! 🔥",
-            tap_return_checking: "Returned from payment gateway — confirming activation in a few seconds..."
+            tap_return_checking: "Returned from payment gateway — confirming activation in a few seconds...",
+            legal_modal_title: "Terms, Policies & Contact",
+            legal_terms_link: "Terms & Conditions",
+            legal_refund_link: "Refund Policy",
+            legal_privacy_link: "Privacy Policy",
+            legal_contact_link: "Contact Us"
         }
     },
 
