@@ -506,15 +506,20 @@ const workoutProgramsDatabase = [
         frequency: "3–4 Days / Week (Gentle)",
         level: "Postpartum Safety Cleared (6–12+ Wks)",
         isPostpartumSafety: true,
-        description: "برنامج تأهيل واستعادة لياقة متدرج خصيصاً لما بعد الولادة القيصرية: يبدأ بالتنفس البطني العميق، تقوية قاع الحوض، علاج الانفصال العضلي بلطف، ثم تقوية القوام والأرداف بدون ضغط أو كرانش عنيف على جرح البطن.",
-        descriptionEn: "Phased postpartum C-section recovery plan: starts with 360° diaphragmatic breathing, pelvic floor rehab & gentle diastasis support before progressing to glute, posture & light cardio strength without abdominal strain.",
-        image: "https://upload.wikimedia.org/wikipedia/commons/9/9c/Diaphragmatic_breathing.gif?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+        description: "برنامج عملي متدرج لما بعد القيصرية بـ 3 مراحل: يبدأ بالتنفس البطني وتنشيط قاع الحوض، ثم إغلاق الانفصال العضلي وتقوية المؤخرة، ثم تقوية القوام والأرداف بدون ضغط على الجرح.",
+        descriptionEn: "Practical 3-phase C-section recovery plan: starts with 360° breathing & pelvic floor rehab, then gentle diastasis & glute control, progressing safely to posture & strength.",
+        image: typeof buildCSectionExerciseSvg === "function" ? buildCSectionExerciseSvg("breathing") : "",
         recommendedCardio: { defaultMinutes: 15, machines: ["ex_cardio_treadmill", "ex_cardio_cycle", "ex_cardio_elliptical"] },
         days: [
             {
                 dayId: "cs_phase1",
+                phaseKey: "phase1",
+                phaseBadgeAr: "🌱 المرحلة 1 (6–8 أسابيع)",
+                phaseBadgeEn: "🌱 Phase 1 (Wks 6–8+)",
                 title: "PHASE 1 — WEEKS 6–8+: BREATHING & DEEP CORE",
+                titleAr: "المرحلة 1 (الأسابيع 6–8+): التنفس العميق وقاع الحوض",
                 targetMuscles: "Diaphragm, Pelvic Floor, Deep TVA (Zero Strain)",
+                targetMusclesAr: "الحجاب الحاجز، قاع الحوض، والبطن العميقة (بدون أي شد على الجرح)",
                 exercises: [
                     { exerciseId: "ex_cs_breathing", displayNameEn: "360° Diaphragmatic Breathing", sets: 3, reps: "8 breaths", restSec: 30 },
                     { exerciseId: "ex_cs_pelvic_floor", displayNameEn: "Postpartum Pelvic Floor (Kegel)", sets: 3, reps: "10 (3-5s)", restSec: 45 },
@@ -524,8 +529,13 @@ const workoutProgramsDatabase = [
             },
             {
                 dayId: "cs_phase2",
+                phaseKey: "phase2",
+                phaseBadgeAr: "🌿 المرحلة 2 (8–12 أسبوع)",
+                phaseBadgeEn: "🌿 Phase 2 (Wks 8–12+)",
                 title: "PHASE 2 — WEEKS 8–12+: MOBILITY & GLUTE REHAB",
+                titleAr: "المرحلة 2 (الأسابيع 8–12+): ثبات الجذع وتقوية المؤخرة",
                 targetMuscles: "Glutes, Spine Mobility, Anti-Coning Core Control",
+                targetMusclesAr: "المؤخرة، مرونة الظهر، والتحكم بالبطن دون تقبب (Coning)",
                 exercises: [
                     { exerciseId: "ex_cs_breathing", displayNameEn: "360° Diaphragmatic Breathing", sets: 2, reps: "8 breaths", restSec: 30 },
                     { exerciseId: "ex_cs_cat_cow", displayNameEn: "Gentle Cat-Cow Spine Mobility", sets: 3, reps: "10", restSec: 45 },
@@ -536,8 +546,13 @@ const workoutProgramsDatabase = [
             },
             {
                 dayId: "cs_phase3",
+                phaseKey: "phase3",
+                phaseBadgeAr: "💪 المرحلة 3 (12+ أسبوع)",
+                phaseBadgeEn: "💪 Phase 3 (Wks 12+)",
                 title: "PHASE 3 — WEEKS 12+: POSTURE & SAFE STRENGTH",
+                titleAr: "المرحلة 3 (12+ أسبوع): تعديل قوام الرضاعة والقوة الآمنة",
                 targetMuscles: "Upper Back Posture, Safe Chest, Balance & Cardio",
+                targetMusclesAr: "أعلى الظهر والكتفين، الصدر الآمن، والتوازن الكامل",
                 exercises: [
                     { exerciseId: "ex_cs_bird_dog", displayNameEn: "Gentle Bird-Dog Core Stability", sets: 3, reps: "10 / side", restSec: 45 },
                     { exerciseId: "ex_cs_band_row", displayNameEn: "Seated Resistance Band Row", sets: 3, reps: "15", restSec: 45 },

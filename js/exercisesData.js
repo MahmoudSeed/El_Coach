@@ -3,6 +3,205 @@
  * مكتبة التمارين الشاملة بالحركات المتحركة، الأداء السليم، والتكنيك، واقتراح التمارين البديلة
  */
 
+function buildCSectionExerciseSvg(poseKey) {
+    const mats = `<line x1="28" y1="176" x2="332" y2="176" stroke="#10b981" stroke-width="4" stroke-linecap="round" opacity="0.75"/><line x1="28" y1="181" x2="332" y2="181" stroke="#334155" stroke-width="2" stroke-linecap="round"/>`;
+    const defs = `
+        <defs>
+            <marker id="arwG" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#10b981"/>
+            </marker>
+            <marker id="arwC" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arwR" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#fb7185"/>
+            </marker>
+        </defs>`;
+
+    const bodyHookLying = `
+        <circle cx="68" cy="156" r="13" fill="#e2e8f0"/>
+        <line x1="84" y1="163" x2="196" y2="166" stroke="#e2e8f0" stroke-width="13" stroke-linecap="round"/>
+        <polyline points="196,166 244,108 290,171" fill="none" stroke="#cbd5e1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="290" y1="171" x2="310" y2="171" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"/>`;
+
+    const scenes = {
+        breathing: `
+            ${mats}
+            <ellipse cx="152" cy="156" rx="34" ry="8" fill="#38bdf8" fill-opacity="0.22" stroke="#38bdf8" stroke-width="2.5">
+                <animate attributeName="ry" values="7;20;20;7;7" dur="6s" repeatCount="indefinite"/>
+                <animate attributeName="cy" values="159;150;150;159;159" dur="6s" repeatCount="indefinite"/>
+            </ellipse>
+            ${bodyHookLying}
+            <polyline points="92,162 104,148 116,154" fill="none" stroke="#94a3b8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="120,162 146,144 166,148" fill="none" stroke="#38bdf8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+                <animate attributeName="points" values="120,162 146,148 166,152;120,162 146,133 166,137;120,162 146,133 166,137;120,162 146,148 166,152;120,162 146,148 166,152" dur="6s" repeatCount="indefinite"/>
+            </polyline>
+            <line x1="152" y1="128" x2="152" y2="96" stroke="#38bdf8" stroke-width="3" marker-end="url(#arwC)">
+                <animate attributeName="opacity" values="0.25;1;0.25;0.25" dur="6s" repeatCount="indefinite"/>
+            </line>
+            <line x1="186" y1="138" x2="210" y2="122" stroke="#10b981" stroke-width="2.5" marker-end="url(#arwG)">
+                <animate attributeName="opacity" values="0.2;1;0.2;0.2" dur="6s" repeatCount="indefinite"/>
+            </line>
+            <rect x="24" y="18" width="136" height="24" rx="12" fill="#0ea5e9" fill-opacity="0.18" stroke="#38bdf8" stroke-width="1"/>
+            <text x="92" y="34" text-anchor="middle" fill="#7dd3fc" font-family="Cairo,sans-serif" font-size="11" font-weight="800">360° 4s IN / 6s OUT</text>`,
+
+        kegel: `
+            ${mats}
+            ${bodyHookLying}
+            <circle cx="192" cy="162" r="20" fill="#fb7185" fill-opacity="0.14" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <line x1="88" y1="169" x2="156" y2="169" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+            <rect x="198" y="20" width="138" height="78" rx="14" fill="#1e293b" stroke="#fb7185" stroke-opacity="0.55" stroke-width="1.5"/>
+            <path d="M 224 42 L 234 74 Q 267 84 300 74 L 310 42" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 234 74 Q 267 88 300 74" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round">
+                <animate attributeName="d" values="M 234 76 Q 267 90 300 76;M 234 72 Q 267 56 300 72;M 234 72 Q 267 56 300 72;M 234 76 Q 267 90 300 76" dur="5s" repeatCount="indefinite"/>
+            </path>
+            <line x1="252" y1="84" x2="252" y2="56" stroke="#10b981" stroke-width="2.5" marker-end="url(#arwG)"/>
+            <line x1="282" y1="84" x2="282" y2="56" stroke="#10b981" stroke-width="2.5" marker-end="url(#arwG)"/>
+            <text x="267" y="36" text-anchor="middle" fill="#fda4af" font-family="Cairo,sans-serif" font-size="10" font-weight="800">PELVIC FLOOR LIFT ↑</text>`,
+
+        tilt: `
+            ${mats}
+            <circle cx="68" cy="156" r="13" fill="#e2e8f0"/>
+            <path d="M 84 162 Q 140 147 196 164" fill="none" stroke="#e2e8f0" stroke-width="13" stroke-linecap="round">
+                <animate attributeName="d" values="M 84 162 Q 140 147 196 164;M 84 164 Q 140 169 196 165;M 84 164 Q 140 169 196 165;M 84 162 Q 140 147 196 164" dur="4.5s" repeatCount="indefinite"/>
+            </path>
+            <ellipse cx="140" cy="168" rx="22" ry="6" fill="#10b981" fill-opacity="0.35">
+                <animate attributeName="opacity" values="0.1;0.85;0.85;0.1" dur="4.5s" repeatCount="indefinite"/>
+            </ellipse>
+            <polyline points="196,165 244,108 290,171" fill="none" stroke="#cbd5e1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="290" y1="171" x2="310" y2="171" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"/>
+            <line x1="88" y1="169" x2="152" y2="169" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+            <path d="M 192 126 A 20 20 0 0 0 176 144" fill="none" stroke="#10b981" stroke-width="3" marker-end="url(#arwG)"/>
+            <line x1="140" y1="116" x2="140" y2="146" stroke="#38bdf8" stroke-width="3" marker-end="url(#arwC)"/>
+            <rect x="24" y="18" width="144" height="24" rx="12" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1"/>
+            <text x="96" y="34" text-anchor="middle" fill="#6ee7b7" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">TILT PELVIS FLAT ↓</text>`,
+
+        heel_slide: `
+            ${mats}
+            <circle cx="66" cy="156" r="13" fill="#e2e8f0"/>
+            <line x1="82" y1="165" x2="192" y2="166" stroke="#e2e8f0" stroke-width="13" stroke-linecap="round"/>
+            <line x1="114" y1="171" x2="180" y2="171" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
+            <polyline points="192,166 236,108 276,171" fill="none" stroke="#64748b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="192,166 242,108 282,171" fill="none" stroke="#10b981" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+                <animate attributeName="points" values="192,166 242,108 282,171;192,166 258,158 322,171;192,166 258,158 322,171;192,166 242,108 282,171" dur="4.5s" repeatCount="indefinite"/>
+            </polyline>
+            <line x1="86" y1="169" x2="148" y2="169" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+            <line x1="278" y1="154" x2="326" y2="154" stroke="#38bdf8" stroke-width="3" marker-end="url(#arwC)"/>
+            <rect x="24" y="18" width="154" height="24" rx="12" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-width="1"/>
+            <text x="101" y="34" text-anchor="middle" fill="#7dd3fc" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">SLIDE ONE HEEL →</text>`,
+
+        bridge: `
+            ${mats}
+            <circle cx="68" cy="156" r="13" fill="#e2e8f0"/>
+            <line x1="88" y1="169" x2="162" y2="169" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+            <line x1="86" y1="163" x2="194" y2="165" stroke="#e2e8f0" stroke-width="13" stroke-linecap="round">
+                <animate attributeName="y2" values="165;116;116;165" dur="4.5s" repeatCount="indefinite"/>
+            </line>
+            <polyline points="194,165 244,108 284,171" fill="none" stroke="#10b981" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+                <animate attributeName="points" values="194,165 244,108 284,171;194,116 248,112 284,171;194,116 248,112 284,171;194,165 244,108 284,171" dur="4.5s" repeatCount="indefinite"/>
+            </polyline>
+            <line x1="284" y1="171" x2="306" y2="171" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"/>
+            <line x1="194" y1="154" x2="194" y2="90" stroke="#10b981" stroke-width="3" marker-end="url(#arwG)"/>
+            <rect x="24" y="18" width="142" height="24" rx="12" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1"/>
+            <text x="95" y="34" text-anchor="middle" fill="#6ee7b7" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">LIFT HIPS GENTLY ↑</text>`,
+
+        cat_cow: `
+            ${mats}
+            <line x1="116" y1="106" x2="116" y2="171" stroke="#cbd5e1" stroke-width="11" stroke-linecap="round"/>
+            <line x1="116" y1="171" x2="88" y2="171" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round"/>
+            <line x1="242" y1="106" x2="242" y2="171" stroke="#cbd5e1" stroke-width="9" stroke-linecap="round"/>
+            <circle cx="268" cy="96" r="13" fill="#e2e8f0">
+                <animate attributeName="cy" values="92;108;108;92" dur="5s" repeatCount="indefinite"/>
+            </circle>
+            <path d="M 116 106 Q 179 112 242 106" fill="none" stroke="#10b981" stroke-width="13" stroke-linecap="round">
+                <animate attributeName="d" values="M 116 106 Q 179 112 242 106;M 116 106 Q 179 64 242 106;M 116 106 Q 179 64 242 106;M 116 106 Q 179 112 242 106" dur="5s" repeatCount="indefinite"/>
+            </path>
+            <line x1="179" y1="92" x2="179" y2="50" stroke="#38bdf8" stroke-width="3" marker-end="url(#arwC)"/>
+            <rect x="24" y="18" width="144" height="24" rx="12" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-width="1"/>
+            <text x="96" y="34" text-anchor="middle" fill="#7dd3fc" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">ARCH UP / NEUTRAL ↕</text>`,
+
+        bird_dog: `
+            ${mats}
+            <line x1="122" y1="106" x2="122" y2="171" stroke="#64748b" stroke-width="10" stroke-linecap="round"/>
+            <line x1="122" y1="171" x2="96" y2="171" stroke="#64748b" stroke-width="7" stroke-linecap="round"/>
+            <line x1="234" y1="106" x2="234" y2="171" stroke="#64748b" stroke-width="8" stroke-linecap="round"/>
+            <line x1="122" y1="106" x2="234" y2="106" stroke="#e2e8f0" stroke-width="13" stroke-linecap="round"/>
+            <circle cx="258" cy="96" r="12.5" fill="#e2e8f0"/>
+            <line x1="234" y1="106" x2="238" y2="170" stroke="#10b981" stroke-width="9" stroke-linecap="round">
+                <animate attributeName="x2" values="238;316;316;238" dur="4.5s" repeatCount="indefinite"/>
+                <animate attributeName="y2" values="170;100;100;170" dur="4.5s" repeatCount="indefinite"/>
+            </line>
+            <line x1="122" y1="106" x2="120" y2="170" stroke="#10b981" stroke-width="10" stroke-linecap="round">
+                <animate attributeName="x2" values="120;42;42;120" dur="4.5s" repeatCount="indefinite"/>
+                <animate attributeName="y2" values="170;106;106;170" dur="4.5s" repeatCount="indefinite"/>
+            </line>
+            <line x1="274" y1="82" x2="322" y2="82" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arwC)"/>
+            <line x1="88" y1="82" x2="40" y2="82" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arwC)"/>
+            <rect x="24" y="18" width="154" height="24" rx="12" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1"/>
+            <text x="101" y="34" text-anchor="middle" fill="#6ee7b7" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">← OPPOSITE REACH →</text>`,
+
+        wall_pushup: `
+            ${mats}
+            <line x1="286" y1="22" x2="286" y2="176" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="222" cy="46" r="12.5" fill="#e2e8f0">
+                <animate attributeName="cx" values="214;248;248;214" dur="4s" repeatCount="indefinite"/>
+                <animate attributeName="cy" values="46;54;54;46" dur="4s" repeatCount="indefinite"/>
+            </circle>
+            <polyline points="170,171 196,114 216,66" fill="none" stroke="#e2e8f0" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+                <animate attributeName="points" values="170,171 196,114 216,66;170,171 212,118 244,72;170,171 212,118 244,72;170,171 196,114 216,66" dur="4s" repeatCount="indefinite"/>
+            </polyline>
+            <polyline points="216,68 248,74 282,78" fill="none" stroke="#10b981" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+                <animate attributeName="points" values="216,68 248,74 282,78;244,74 240,94 282,78;244,74 240,94 282,78;216,68 248,74 282,78" dur="4s" repeatCount="indefinite"/>
+            </polyline>
+            <line x1="202" y1="96" x2="236" y2="96" stroke="#38bdf8" stroke-width="3" marker-end="url(#arwC)"/>
+            <rect x="24" y="18" width="144" height="24" rx="12" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1"/>
+            <text x="96" y="34" text-anchor="middle" fill="#6ee7b7" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">SAFE WALL PRESS →</text>`,
+
+        band_row: `
+            ${mats}
+            <circle cx="114" cy="60" r="12.5" fill="#e2e8f0"/>
+            <line x1="112" y1="78" x2="112" y2="162" stroke="#e2e8f0" stroke-width="13" stroke-linecap="round"/>
+            <line x1="112" y1="164" x2="274" y2="166" stroke="#cbd5e1" stroke-width="11" stroke-linecap="round"/>
+            <line x1="274" y1="166" x2="278" y2="146" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round"/>
+            <line x1="274" y1="158" x2="216" y2="112" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 3">
+                <animate attributeName="x2" values="216;144;144;216" dur="4s" repeatCount="indefinite"/>
+                <animate attributeName="y2" values="112;120;120;112" dur="4s" repeatCount="indefinite"/>
+            </line>
+            <polyline points="112,86 164,104 216,112" fill="none" stroke="#10b981" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+                <animate attributeName="points" values="112,86 164,104 216,112;112,86 80,118 144,120;112,86 80,118 144,120;112,86 164,104 216,112" dur="4s" repeatCount="indefinite"/>
+            </polyline>
+            <line x1="176" y1="76" x2="132" y2="76" stroke="#10b981" stroke-width="3" marker-end="url(#arwG)"/>
+            <rect x="24" y="18" width="144" height="24" rx="12" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-width="1"/>
+            <text x="96" y="34" text-anchor="middle" fill="#7dd3fc" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">← PULL &amp; OPEN CHEST</text>`,
+
+        walking: `
+            ${mats}
+            <circle cx="176" cy="52" r="12.5" fill="#e2e8f0">
+                <animate attributeName="cy" values="52;49;52;49;52" dur="1.6s" repeatCount="indefinite"/>
+            </circle>
+            <line x1="176" y1="68" x2="174" y2="116" stroke="#e2e8f0" stroke-width="12" stroke-linecap="round"/>
+            <line x1="174" y1="116" x2="152" y2="171" stroke="#64748b" stroke-width="10" stroke-linecap="round">
+                <animate attributeName="x2" values="146;206;146" dur="1.6s" repeatCount="indefinite"/>
+            </line>
+            <line x1="174" y1="116" x2="206" y2="171" stroke="#10b981" stroke-width="10" stroke-linecap="round">
+                <animate attributeName="x2" values="206;146;206" dur="1.6s" repeatCount="indefinite"/>
+            </line>
+            <line x1="176" y1="76" x2="148" y2="114" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round">
+                <animate attributeName="x2" values="144;206;144" dur="1.6s" repeatCount="indefinite"/>
+            </line>
+            <line x1="176" y1="76" x2="204" y2="114" stroke="#38bdf8" stroke-width="8" stroke-linecap="round">
+                <animate attributeName="x2" values="206;144;206" dur="1.6s" repeatCount="indefinite"/>
+            </line>
+            <line x1="224" y1="158" x2="274" y2="158" stroke="#10b981" stroke-width="3" marker-end="url(#arwG)"/>
+            <rect x="24" y="18" width="154" height="24" rx="12" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1"/>
+            <text x="101" y="34" text-anchor="middle" fill="#6ee7b7" font-family="Cairo,sans-serif" font-size="10.5" font-weight="800">STEADY WALKING →</text>`
+    };
+
+    const inner = scenes[poseKey] || scenes.breathing;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220">${defs}<rect width="360" height="220" rx="16" fill="#0b1220"/>${inner}</svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 const exercisesDatabase = [
     // ===================================================
     // عضلات الصدر (Chest)
@@ -1223,7 +1422,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["الحجاب الحاجز", "البطن المستعرضة TVA", "استرخاء قاع الحوض"],
         equipment: "سجادة أرضية أو السرير (مسموح بعد موافقة الطبيب)",
-        gif: "https://upload.wikimedia.org/wikipedia/commons/9/9c/Diaphragmatic_breathing.gif?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+        gif: buildCSectionExerciseSvg("breathing"),
+        breathPattern: { inhaleSec: 4, holdSec: 1, exhaleSec: 6, labelAr: "شهيق 4ث • ثبات 1ث • زفير وشد لطيف 6ث", labelEn: "4s Inhale • 1s Pause • 6s Exhale" },
         setup: "استلقِ على ظهرك مع ثني الركبتين وإراحة القدمين أو اجلسي باستقامة، وضعي يداً على الصدر والأخرى على أسفل الأضلاع والبطن.",
         execution: "خذي شهيقاً هادئاً عبر الأنف لمدة 4 ثوانٍ لتوسيع القفص الصدري والبطن 360 درجة (مع إرخاء قاع الحوض)، ثم أخرجي زفيراً طويلاً 6 ثوانٍ مع سحب أسفل البطن للداخل بلطف نحو العمود الفقري كأنك تغلقين سحاباً من الأسفل للأعلى.",
         mistakes: [
@@ -1240,7 +1440,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["عضلات قاع الحوض", "دعم المثانة وأسفل البطن"],
         equipment: "بدون أدوات (سجادة أو جلوس مريح)",
-        gif: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Physiotherapist_explaining_pelvic_floor.jpg/960px-Physiotherapist_explaining_pelvic_floor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        gif: buildCSectionExerciseSvg("kegel"),
+        breathPattern: { inhaleSec: 3, holdSec: 4, exhaleSec: 5, labelAr: "شهيق استرخاء 3ث • رفع قاع الحوض 4ث • زفير وإرخاء 5ث", labelEn: "3s Inhale • 4s Pelvic Lift • 5s Release" },
         setup: "اجلسي أو استلقي بوضعية محايدة مريحة للحوض مع إرخاء الفخذين والمؤخرة بالكامل.",
         execution: "أثناء الزفير البطيء، اقبضي وارفعي عضلات قاع الحوض برفق للداخل والأعلى (كإيقاف التبول بلطف) لـ 3-5 ثوانٍ، ثم أرخيها بالكامل تماماً مع الشهيق العميق بين كل تكرار.",
         mistakes: [
@@ -1257,7 +1458,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["البطن العميقة TVA", "تخفيف آلام أسفل الظهر", "دعم الانفصال العضلي"],
         equipment: "سجادة أرضية (بعد استشارة الطبيب 6+ أسابيع)",
-        gif: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/PostureFoundationGarments04fig1.png/960px-PostureFoundationGarments04fig1.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        gif: buildCSectionExerciseSvg("tilt"),
+        breathPattern: { inhaleSec: 3, holdSec: 3, exhaleSec: 4, labelAr: "شهيق 3ث • زفير وإمالة الحوض لملامسة الأرض 3ث", labelEn: "3s Inhale • 3s Tilt & Press • 4s Release" },
         setup: "استلقِ على ظهرك مع ثني الركبتين وتثبيت القدمين على الأرض، والظهر في وضع مريح غير مقوس.",
         execution: "مع الزفير، أملِ الحوض برفق نحو الأعلى لإغلاق الفراغ تحت أسفل الظهر ليلامس السجادة بنعومة مع شد خفيف في عضلات البطن العميقة لـ 3 ثوانٍ، ثم أرخي مع الشهيق. توقفي فوراً عند الشعور بأي شد في الجرح.",
         mistakes: [
@@ -1274,7 +1476,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["البطن العميقة", "تثبيت الحوض", "علاج الانفصال العضلي"],
         equipment: "سجادة أرضية",
-        gif: "https://fitnessprogramer.com/wp-content/uploads/2021/02/Dead-Bug.gif",
+        gif: buildCSectionExerciseSvg("heel_slide"),
+        breathPattern: { inhaleSec: 3, holdSec: 1, exhaleSec: 4, labelAr: "زفير 4ث أثناء مد الكعب للأمام • شهيق 3ث عند السحب", labelEn: "4s Exhale Slide Out • 3s Inhale Return" },
         setup: "استلقِ على ظهرك مع ثني الركبتين والقدمين على السجادة (بدون رفع الرجلين في الهواء في البداية)، واضبطي التنفس العميق أولاً.",
         execution: "مع الزفير وتثبيت أسفل البطن للداخل بلطف، حرّكي كعب قدم واحدة منزلقاً على الأرض للأمام ثم أرجعيه مع الشهيق قبل تبديل الساق. في المراحل المتقدمة (12+ أسبوع بعد التأكد من عدم وجود تحدب بالبطن) يمكن تعديله لحركة Dead Bug الكاملة.",
         mistakes: [
@@ -1291,7 +1494,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["المؤخرة", "قاع الحوض", "أسفل الظهر بدون ضغط على البطن"],
         equipment: "سجادة أرضية (بعد الأسبوع 6-8 وبموافقة الطبيب)",
-        gif: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Stretching_1200830.jpg/960px-Stretching_1200830.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+        gif: buildCSectionExerciseSvg("bridge"),
+        breathPattern: { inhaleSec: 3, holdSec: 2, exhaleSec: 4, labelAr: "زفير ورفع الحوض 4ث • ثبات 2ث • شهيق ونزول 3ث", labelEn: "4s Exhale Lift • 2s Hold • 3s Inhale Lower" },
         setup: "استلقِ على ظهرك مع ثني الركبتين بعرض الحوض ووضع كفي اليدين بجانبك.",
         execution: "ابدئي بزفير هادئ وتفعيل قاع الحوض وأسفل البطن، ثم ادفعي بالكعبين وارفعِي الحوض بتحكم لارتفاع مريح دون تقويس الظهر، اثبتي لثانيتين ثم انزلي ببطء.",
         mistakes: [
@@ -1308,7 +1512,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["مرونة العمود الفقري", "الكتفين", "تنشيط البطن بلطف"],
         equipment: "سجادة مبطنة مريحة للركبتين",
-        gif: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Yoga_at_Your_Park_-_Bitilasana.jpg/960px-Yoga_at_Your_Park_-_Bitilasana.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+        gif: buildCSectionExerciseSvg("cat_cow"),
+        breathPattern: { inhaleSec: 4, holdSec: 1, exhaleSec: 5, labelAr: "شهيق لطيف 4ث • زفير مع تقويس الظهر للأعلى 5ث", labelEn: "4s Gentle Inhale • 5s Exhale Cat Arch" },
         setup: "اجثي على اليدين والركبتين (الأيدي تحت الأكتاف والركبتان تحت الحوض) بعمود فقري مستقيم.",
         execution: "مع الشهيق، أنزلي الصدر والبطن بهدوء بسيط جداً دون شد الجرح مع النظر للأمام؛ ومع الزفير، قوّسي الظهر للأعلى بلطف مع سحب السرة للداخل وعصر قاع الحوض.",
         mistakes: [
@@ -1325,7 +1530,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["عضلات الظهر العميقة", "البطن المستعرضة", "التوازن"],
         equipment: "سجادة أرضية",
-        gif: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Girl_doing_bird_dog_yoga_pose.jpg/960px-Girl_doing_bird_dog_yoga_pose.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        gif: buildCSectionExerciseSvg("bird_dog"),
+        breathPattern: { inhaleSec: 3, holdSec: 2, exhaleSec: 4, labelAr: "زفير ومد الذراع والساق المعاكسة 4ث • ثبات 2ث • شهيق عودة 3ث", labelEn: "4s Exhale Reach • 2s Hold • 3s Return" },
         setup: "على أربع نقاط (اليدين تحت الكتفين والركبتين تحت الحوض) مع استقامة الرقبة والحوض وحفظ ثبات البطن اللطيف.",
         execution: "مع الزفير، ارفعي ذراعاً واحدة للأمام والساق المعاكسة للخلف بموازاة الأرض (أو قومي بتمديد الساق على السجادة فقط أولاً)، اثبتي ثانيتين دون ميلان الحوض، ثم عودي مع الشهيق وبدلي الاتجاه.",
         mistakes: [
@@ -1342,7 +1548,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["الصدر", "الذراعين", "الكور الخفيف بدون ضغط بطني"],
         equipment: "حائط مستوٍ (بدون أوزان)",
-        gif: "https://fitnessprogramer.com/wp-content/uploads/2021/06/Incline-Push-Up.gif",
+        gif: buildCSectionExerciseSvg("wall_pushup"),
+        breathPattern: { inhaleSec: 3, holdSec: 1, exhaleSec: 3, labelAr: "شهيق 3ث عند الاقتراب للحائط • زفير 3ث عند الدفع", labelEn: "3s Inhale Lower • 3s Exhale Press" },
         setup: "قفي على بعد خطوة واحدة من الحائط وضعي كفي اليدين على الحائط بمستوى الصدر أوسع قليلاً من الكتفين مع تفعيل لطيف للبطن.",
         execution: "اقتربي بصدرك نحو الحائط ببطء مع إبقاء الكوعين قريبين بزاوية 45 درجة، ثم ادفعي مع الزفير دون حبس النفس. هذا البديل الآمن يحمي من الضغط البطني الزائد للضغط الأرضي.",
         mistakes: [
@@ -1359,7 +1566,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["أعلى ووسط الظهر", "الكتف الخلفي", "فتح الصدر وعلاج تحدب الظهر"],
         equipment: "أستيك مقاومة خفيف (Resistance Band)",
-        gif: "https://upload.wikimedia.org/wikipedia/commons/0/02/Trenirovachni_lastici_set.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+        gif: buildCSectionExerciseSvg("band_row"),
+        breathPattern: { inhaleSec: 3, holdSec: 2, exhaleSec: 4, labelAr: "زفير وسحب الحزام للخلف 4ث • ثبات 2ث • شهيق 3ث", labelEn: "4s Exhale Pull • 2s Squeeze • 3s Return" },
         setup: "اجلسي باستقامة على كرسي أو السجادة وثبتي حزام المقاومة الخفيف أمامك أو حول باطن القدمين.",
         execution: "اسحبي الحزام بيديك للخلف باتجاه الخصر مع جمع لوحي الكتفين وفتح الصدر وعلاج انحناء الكتفين الناتج عن حمل الطفل والرضاعة، ثم عودي ببطء.",
         mistakes: [
@@ -1376,7 +1584,8 @@ const exercisesDatabase = [
         muscle: "بعد الولادة القيصرية",
         secondary: ["تنشيط الدورة الدموية", "منع التجلطات", "تحسين المزاج وحرق السعرات تدريجياً"],
         equipment: "حذاء رياضي مريح (مشي منزلي أو خارجي مستوٍ)",
-        gif: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Women_walking_in_Hyderabad_street.jpg/960px-Women_walking_in_Hyderabad_street.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+        gif: buildCSectionExerciseSvg("walking"),
+        breathPattern: { inhaleSec: 4, holdSec: 0, exhaleSec: 4, labelAr: "تنفس أنفي مريح (اختبار الكلام: تستطيعين الحديث بسهولة)", labelEn: "Steady conversational nasal breathing" },
         setup: "ابدئي بموافقة الطبيب لمدة 10-15 دقيقة على سطح مستوٍ مع فرد الظهر واسترخاء الكتفين دون حمل أوزان ثقيلة.",
         execution: "سيري بخطوات مريحة وهادئة مع تنفس عميق، وزيدي المدة تدريجياً (+5 دقائق كل أسبوع عند زوال الألم) مع التوقف فوراً عند زيادة النزيف أو ألم البطن أو الحوض.",
         mistakes: [

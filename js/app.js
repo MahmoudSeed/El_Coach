@@ -17,6 +17,9 @@ function closeModal(id) {
     if (m) {
         m.classList.remove("active");
     }
+    if ((id === "exerciseDetailModal" || id === "liveGymModal") && typeof IronApp !== "undefined" && IronApp.stopBreathPacer) {
+        IronApp.stopBreathPacer();
+    }
     const anyActive = document.querySelector(".modal-overlay.active");
     if (!anyActive) {
         document.body.classList.remove("modal-open");
@@ -163,6 +166,10 @@ const IronApp = {
         const legalModal = document.getElementById("legalPolicyModal");
         if (legalModal && legalModal.classList.contains("active")) {
             this.renderLegalPolicyTab(this.activeLegalTab || "terms");
+        }
+
+        if (this.currentWorkoutSubSection === "home" || this.currentWorkoutSubSection === "csection") {
+            this.renderSpecialtyProgramView(this.currentWorkoutSubSection === "home" ? "prog_home" : "prog_csection");
         }
 
         if (notify) {
@@ -1826,6 +1833,11 @@ const IronApp = {
             }
         });
 
+        if (program.isPostpartumSafety) {
+            this.renderSpecialtyProgramView(program.id, container);
+            return;
+        }
+
         container.innerHTML = `
             <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-4 sm:p-6 relative overflow-hidden">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -2486,12 +2498,48 @@ const IronApp = {
         `;
     },
 
-    renderSpecialtyProgramView(progId) {
-        const container = document.getElementById("workoutSpecialtyProgramBox");
+    csectionPhaseFilter: "all",
+    lastSpecialtyTargetId: "workoutSpecialtyProgramBox",
+
+    setCsectionPhaseFilter(phaseKey = "all") {
+        this.csectionPhaseFilter = phaseKey || "all";
+        const targetEl = document.getElementById(this.lastSpecialtyTargetId);
+        this.renderSpecialtyProgramView("prog_csection", targetEl || null);
+    },
+
+    renderCsectionSafetyChecklistHtml(isEn) {
+        return `
+            <div class="csection-safety-banner bg-rose-950/45 border border-rose-500/45 rounded-2xl p-4 text-xs leading-relaxed space-y-3">
+                <div>
+                    <strong class="text-rose-300 font-black block mb-1">${this.t("csection_safety_title")}</strong>
+                    <p class="text-rose-100">${this.t("csection_safety_desc")}</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
+                    <div class="bg-slate-950/60 border border-rose-500/30 rounded-xl p-2.5">
+                        <div class="font-black text-rose-300 mb-0.5">☝️ ${isEn ? "2-Finger Diastasis Check" : "اختبار الأصبعين للانفصال العضلي"}</div>
+                        <div class="text-[11px] text-gray-200">${isEn ? "Lie knees bent, lift head slightly and feel midline above/below navel. Avoid crunches if gap > 2 fingers." : "استلقي بثني الركبتين وارفعي رأسك قليلاً وتحسسي منتصف البطن — إذا كان الفراغ أكثر من إصبعين تجنبي تمارين البطن العنيفة."}</div>
+                    </div>
+                    <div class="bg-slate-950/60 border border-amber-500/30 rounded-xl p-2.5">
+                        <div class="font-black text-amber-300 mb-0.5">🚫 ${isEn ? "Zero Coning / Doming Rule" : "قاعدة عدم التقبّب (No Coning)"}</div>
+                        <div class="text-[11px] text-gray-200">${isEn ? "If your midline bulges outward like a tent during a move, pause and regress to Phase 1 breathing." : "إذا ظهر بروز طولي بارز في منتصف البطن أثناء الحركة، خففي المدى أو ارجعي لتنفس المرحلة الأولى."}</div>
+                    </div>
+                    <div class="bg-slate-950/60 border border-emerald-500/30 rounded-xl p-2.5">
+                        <div class="font-black text-emerald-300 mb-0.5">💨 ${isEn ? "Exhale on Effort Always" : "زفير لطيف مع كل حركة"}</div>
+                        <div class="text-[11px] text-gray-200">${isEn ? "Never hold your breath! Gently exhale while lifting hips, sliding heel, or tightening pelvic floor." : "لا تحبسي نفسك أبداً — أخرجي زفيراً هادئاً عند شد العضلة أو رفع الحوض لحماية الجرح."}</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderSpecialtyProgramView(progId, targetContainer = null) {
+        const container = targetContainer || document.getElementById("workoutSpecialtyProgramBox");
         if (!container || typeof getProgramById !== "function") return;
+        this.lastSpecialtyTargetId = container.id || "workoutSpecialtyProgramBox";
         const prog = getProgramById(progId);
         if (!prog) return;
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const isPostpartum = Boolean(prog.isPostpartumSafety);
 
         const user = typeof IronAuth !== "undefined" ? IronAuth.getCurrentUser() : null;
         const traineeId = user?.id || null;
@@ -2500,73 +2548,112 @@ const IronApp = {
             : [];
         const progLogs = traineeId ? allLogs.filter(l => l.traineeId === traineeId && l.programId === prog.id) : [];
 
+        const activePhase = isPostpartum ? (this.csectionPhaseFilter || "all") : "all";
+        const visibleDays = (isPostpartum && activePhase !== "all")
+            ? prog.days.filter(d => (d.phaseKey || d.dayId) === activePhase)
+            : prog.days;
+
+        const phaseButtons = isPostpartum ? [
+            { key: "all", label: isEn ? "📋 All Phases (3)" : "📋 كل المراحل (3)" },
+            ...prog.days.map(d => ({
+                key: d.phaseKey || d.dayId,
+                label: isEn ? (d.phaseBadgeEn || d.title) : (d.phaseBadgeAr || d.titleAr || d.title)
+            }))
+        ] : [];
+
         container.innerHTML = `
             <div class="space-y-4">
-                ${prog.isPostpartumSafety ? `
-                    <div class="csection-safety-banner bg-rose-950/45 border border-rose-500/45 rounded-2xl p-4 text-xs leading-relaxed">
-                        <strong class="text-rose-300 font-black block mb-1">${this.t("csection_safety_title")}</strong>
-                        <p class="text-rose-100">${this.t("csection_safety_desc")}</p>
-                    </div>
-                ` : ""}
+                ${isPostpartum ? this.renderCsectionSafetyChecklistHtml(isEn) : ""}
 
                 <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="space-y-1 flex-1">
+                    <div class="space-y-1.5 flex-1">
                         <div class="flex flex-wrap gap-2">
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${prog.isPostpartumSafety ? 'bg-rose-500/15 text-rose-300 border border-rose-500/35' : 'bg-amber-500/15 text-amber-300 border border-amber-500/35'}">${prog.level}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${isPostpartum ? 'bg-rose-500/15 text-rose-300 border border-rose-500/35' : 'bg-amber-500/15 text-amber-300 border border-amber-500/35'}">${prog.level}</span>
                             <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-cyan-300 border border-slate-700 text-[10px] font-bold">${prog.frequency}</span>
                         </div>
                         <h4 class="text-lg font-black text-white">${isEn ? prog.nameEn : prog.nameAr}</h4>
                         <p class="text-xs text-gray-300 leading-relaxed">${isEn ? (prog.descriptionEn || prog.description) : prog.description}</p>
                     </div>
-                    ${prog.image ? `<img src="${prog.image}" onerror="this.style.display='none'" class="w-full sm:w-44 h-28 rounded-xl object-cover border border-slate-800 bg-slate-950 flex-shrink-0" alt="${prog.nameEn}">` : ""}
+                    ${prog.image ? `<img src="${prog.image}" onerror="this.style.display='none'" class="w-full sm:w-48 h-28 rounded-xl object-contain border border-slate-800 bg-[#0b1220] flex-shrink-0 p-1" alt="${prog.nameEn}">` : ""}
                 </div>
 
+                ${isPostpartum ? `
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${phaseButtons.map(pb => `
+                            <button type="button" onclick="IronApp.setCsectionPhaseFilter('${pb.key}')"
+                                class="px-3 py-2 rounded-xl text-xs font-black border transition ${activePhase === pb.key ? 'bg-rose-500 text-white border-rose-400 shadow-md shadow-rose-500/20' : 'bg-slate-950/80 border-slate-800 text-gray-300 hover:border-rose-500/45'}">
+                                ${pb.label}
+                            </button>
+                        `).join("")}
+                    </div>
+                ` : ""}
+
                 <div class="space-y-4">
-                    ${prog.days.map(day => {
+                    ${visibleDays.map(day => {
                         const dayLogs = progLogs.filter(l => l.dayTitle === day.title);
                         const latestLog = dayLogs[0] || null;
+                        const dayHeading = isEn ? day.title : (day.titleAr || day.title);
+                        const daySub = isEn ? day.targetMuscles : (day.targetMusclesAr || day.targetMuscles);
                         return `
                             <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-4 sm:p-5">
-                                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4" dir="ltr">
-                                    <div>
-                                        <h5 class="font-black text-white text-sm sm:text-base">${day.title}</h5>
-                                        <div class="text-xs text-amber-400 font-bold mt-0.5">${day.targetMuscles}</div>
+                                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4">
+                                    <div class="min-w-0 flex-1">
+                                        <h5 class="font-black text-white text-sm sm:text-base">${dayHeading}</h5>
+                                        <div class="text-xs text-amber-400 font-bold mt-0.5">${daySub}</div>
                                         ${latestLog ? `<div class="text-[11px] font-black text-emerald-300 mt-1">✓ ${isEn ? `Completed (${latestLog.completedSets}/${latestLog.totalSets} sets)` : `منجز (${latestLog.completedSets}/${latestLog.totalSets} جولات)`}</div>` : ""}
                                     </div>
                                     <button onclick="IronApp.startLiveWorkout('${prog.id}', '${day.dayId}')"
-                                        class="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-emerald-500/20 hover:opacity-90 transition">
-                                        ${this.t("wo_start_btn")}
+                                        class="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-emerald-500/20 hover:opacity-90 transition whitespace-nowrap">
+                                        ${isPostpartum ? (isEn ? "▶️ Start Guided Rehab Session" : "▶️ ابدئي الجلسة العملية بالتوقيت") : this.t("wo_start_btn")}
                                     </button>
                                 </div>
 
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
+                                <div class="grid grid-cols-1 ${isPostpartum ? 'lg:grid-cols-2' : 'md:grid-cols-2'} gap-3">
                                     ${day.exercises.map((item, idx) => {
                                         const rawEx = typeof getExerciseById === "function" ? getExerciseById(item.exerciseId) : null;
                                         if (!rawEx) return "";
                                         const ex = typeof IronI18n !== "undefined" ? IronI18n.trExercise(rawEx) : rawEx;
                                         const dispName = isEn ? (item.displayNameEn || ex.nameEn) : ex.nameAr;
                                         const safeLabel = (item.displayNameEn || ex.nameEn).replace(/'/g, "\\'");
+                                        const bpLabel = rawEx.breathPattern ? (isEn ? rawEx.breathPattern.labelEn : rawEx.breathPattern.labelAr) : ex.breathing;
                                         return `
                                             <div onclick="IronApp.openExerciseDetail('${ex.id}', '${safeLabel}')"
-                                                class="bg-slate-900/80 border border-slate-800/80 rounded-xl p-2.5 sm:p-3 flex items-start gap-3 hover:border-emerald-500/45 cursor-pointer transition">
-                                                <div class="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5">
-                                                    ${idx + 1}
+                                                class="bg-slate-900/85 border border-slate-800/90 rounded-2xl p-3 flex flex-col sm:flex-row items-stretch gap-3 hover:border-emerald-500/45 cursor-pointer transition">
+                                                <div class="relative ${isPostpartum ? 'w-full sm:w-36 h-32 sm:h-28' : 'w-16 h-16'} rounded-xl overflow-hidden bg-[#0b1220] border border-slate-800 flex-shrink-0 flex items-center justify-center">
+                                                    <img src="${ex.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${ex.nameEn}')"
+                                                        class="w-full h-full object-contain" alt="${dispName}" loading="lazy">
+                                                    <span class="absolute top-1.5 start-1.5 w-6 h-6 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-xs shadow">
+                                                        ${idx + 1}
+                                                    </span>
                                                 </div>
-                                                <img src="${ex.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${ex.nameEn}')"
-                                                    class="w-16 h-16 rounded-xl object-contain bg-slate-950 border border-slate-800 flex-shrink-0" alt="${dispName}" loading="lazy">
-                                                <div class="flex-1 min-w-0">
-                                                    <h6 class="font-black text-white text-xs truncate">${dispName}</h6>
-                                                    <div class="text-[10px] text-gray-400 mt-0.5 line-clamp-2 leading-relaxed">${ex.execution}</div>
-                                                    <div class="flex items-center gap-2 text-[11px] font-bold mt-1.5 flex-wrap">
-                                                        <span class="text-emerald-400">${item.sets} × ${item.reps}</span>
-                                                        <span class="text-gray-400">• ${isEn ? `Rest ${item.restSec}s` : `راحة ${item.restSec}ث`}</span>
+                                                <div class="flex-1 min-w-0 flex flex-col justify-between space-y-1.5">
+                                                    <div>
+                                                        <div class="flex items-start justify-between gap-2">
+                                                            <h6 class="font-black text-white text-xs sm:text-sm leading-snug">${dispName}</h6>
+                                                        </div>
+                                                        <div class="flex items-center gap-2 text-[11px] font-bold mt-1 flex-wrap">
+                                                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">${item.sets} × ${item.reps}</span>
+                                                            ${item.restSec > 0 ? `<span class="text-gray-400">• ${isEn ? `Rest ${item.restSec}s` : `راحة ${item.restSec}ث`}</span>` : ""}
+                                                        </div>
+                                                        ${isPostpartum ? `
+                                                            <div class="mt-2 space-y-1 text-[11px] text-gray-300 leading-relaxed">
+                                                                <div><strong class="text-emerald-400">${isEn ? "Pose:" : "🏁 الوضعية:"}</strong> ${ex.setup}</div>
+                                                                <div><strong class="text-cyan-300">${isEn ? "Move:" : "🎯 الحركة:"}</strong> ${ex.execution}</div>
+                                                                <div class="text-sky-300 font-bold">💨 ${bpLabel}</div>
+                                                            </div>
+                                                        ` : `<div class="text-[10px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">${ex.execution}</div>`}
                                                     </div>
+                                                    ${isPostpartum ? `
+                                                        <div class="pt-1 flex items-center justify-end">
+                                                            <span class="text-[11px] font-black text-rose-300">🎬 ${isEn ? "Zoom Demo + Breath Pacer →" : "تكبير الحركة + مرشد التنفس ←"}</span>
+                                                        </div>
+                                                    ` : ""}
                                                 </div>
                                             </div>
                                         `;
                                     }).join("")}
                                 </div>
-                                ${this.renderDayCardioStripHtml(prog.id, day.dayId)}
+                                ${isPostpartum ? "" : this.renderDayCardioStripHtml(prog.id, day.dayId)}
                             </div>
                         `;
                     }).join("")}
@@ -2659,8 +2746,146 @@ const IronApp = {
         this.renderExercisesGrid();
     },
 
+    breathPacerState: {
+        timerId: null,
+        running: false,
+        exId: null,
+        prefix: null,
+        phase: "inhale",
+        secLeft: 0,
+        phaseTotal: 4,
+        cycle: 1,
+        targetCycles: 8
+    },
+
+    stopBreathPacer() {
+        clearInterval(this.breathPacerState.timerId);
+        const prevPrefix = this.breathPacerState.prefix;
+        this.breathPacerState.timerId = null;
+        this.breathPacerState.running = false;
+        this.breathPacerState.exId = null;
+        if (prevPrefix) this.updateBreathPacerDom(prevPrefix);
+        this.breathPacerState.prefix = null;
+    },
+
+    renderBreathPacerHtml(rawEx, prefix = "detail", targetCycles = 8) {
+        if (!rawEx?.breathPattern) return "";
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const bp = rawEx.breathPattern;
+        const isThisRunning = this.breathPacerState.running && this.breathPacerState.prefix === prefix && this.breathPacerState.exId === rawEx.id;
+        return `
+            <div id="breathPacer_${prefix}" class="bg-sky-950/35 border border-sky-500/40 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs font-black text-sky-300">💨 ${isEn ? "Interactive Breath & Movement Pacer" : "مرشد التنفس والحركة التفاعلي المباشر"}</div>
+                        <div class="text-[11px] text-gray-300 font-bold mt-0.5">${isEn ? bp.labelEn : bp.labelAr}</div>
+                    </div>
+                    <button type="button" id="breathPacerBtn_${prefix}" onclick="IronApp.toggleBreathPacer('${rawEx.id}', '${prefix}', ${targetCycles})"
+                        class="px-3 py-1.5 rounded-xl font-black text-xs transition ${isThisRunning ? 'bg-rose-500 text-white' : 'bg-sky-500 text-slate-950 hover:bg-sky-400'}">
+                        ${isThisRunning ? (isEn ? "⏸️ Stop Pacer" : "⏸️ إيقاف المرشد") : (isEn ? "▶️ Start Guided Breathing" : "▶️ ابدئي المرشد المباشر")}
+                    </button>
+                </div>
+                <div id="breathPacerLive_${prefix}" class="${isThisRunning ? '' : 'hidden'} space-y-1.5 pt-1">
+                    <div class="flex items-center justify-between text-xs font-black">
+                        <span id="breathPacerPhase_${prefix}" class="text-sky-300"></span>
+                        <span id="breathPacerCount_${prefix}" class="font-mono text-emerald-400"></span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/80">
+                        <div id="breathPacerBar_${prefix}" class="h-full bg-sky-400 transition-all duration-500" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    updateBreathPacerDom(prefix) {
+        const st = this.breathPacerState;
+        const btn = document.getElementById(`breathPacerBtn_${prefix}`);
+        const live = document.getElementById(`breathPacerLive_${prefix}`);
+        const phaseEl = document.getElementById(`breathPacerPhase_${prefix}`);
+        const countEl = document.getElementById(`breathPacerCount_${prefix}`);
+        const barEl = document.getElementById(`breathPacerBar_${prefix}`);
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+
+        if (btn) {
+            btn.innerText = st.running ? (isEn ? "⏸️ Stop Pacer" : "⏸️ إيقاف المرشد") : (isEn ? "▶️ Start Guided Breathing" : "▶️ ابدئي المرشد المباشر");
+            btn.className = st.running
+                ? "px-3 py-1.5 rounded-xl font-black text-xs transition bg-rose-500 text-white"
+                : "px-3 py-1.5 rounded-xl font-black text-xs transition bg-sky-500 text-slate-950 hover:bg-sky-400";
+        }
+        if (live) live.classList.toggle("hidden", !st.running);
+        if (!st.running) return;
+
+        const phaseLabels = isEn
+            ? { inhale: "🌬️ Inhale slowly...", hold: "✨ Hold & activate gently...", exhale: "💨 Exhale & draw belly/pelvis up..." }
+            : { inhale: "🌬️ شهيق هادئ عبر الأنف...", hold: "✨ ثبات وتفعيل لطيف...", exhale: "💨 زفير بطيء مع الشد اللطيف..." };
+        const barColors = { inhale: "#38bdf8", hold: "#fbbf24", exhale: "#10b981" };
+
+        if (phaseEl) phaseEl.innerText = `${phaseLabels[st.phase] || ""} (${st.secLeft}s)`;
+        if (countEl) countEl.innerText = isEn ? `Rep ${st.cycle}/${st.targetCycles}` : `التكرار ${st.cycle}/${st.targetCycles}`;
+        if (barEl) {
+            const pct = Math.max(8, Math.round((st.secLeft / Math.max(1, st.phaseTotal)) * 100));
+            barEl.style.width = `${pct}%`;
+            barEl.style.backgroundColor = barColors[st.phase] || "#38bdf8";
+        }
+    },
+
+    toggleBreathPacer(exId, prefix = "detail", targetCycles = 8) {
+        const st = this.breathPacerState;
+        if (st.running && st.prefix === prefix && st.exId === exId) {
+            this.stopBreathPacer();
+            return;
+        }
+        const rawEx = typeof getExerciseById === "function" ? getExerciseById(exId) : null;
+        if (!rawEx?.breathPattern) return;
+
+        this.stopBreathPacer();
+        const bp = rawEx.breathPattern;
+        st.running = true;
+        st.exId = exId;
+        st.prefix = prefix;
+        st.targetCycles = Math.max(1, Number(targetCycles) || 8);
+        st.cycle = 1;
+        st.phase = "inhale";
+        st.phaseTotal = Math.max(1, bp.inhaleSec || 4);
+        st.secLeft = st.phaseTotal;
+        this.updateBreathPacerDom(prefix);
+
+        st.timerId = setInterval(() => {
+            if (!st.running) return;
+            st.secLeft--;
+            if (st.secLeft <= 0) {
+                if (st.phase === "inhale") {
+                    if ((bp.holdSec || 0) > 0) {
+                        st.phase = "hold";
+                        st.phaseTotal = bp.holdSec;
+                    } else {
+                        st.phase = "exhale";
+                        st.phaseTotal = Math.max(1, bp.exhaleSec || 4);
+                    }
+                } else if (st.phase === "hold") {
+                    st.phase = "exhale";
+                    st.phaseTotal = Math.max(1, bp.exhaleSec || 4);
+                } else {
+                    if (st.cycle >= st.targetCycles) {
+                        this.stopBreathPacer();
+                        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+                        showToast(isEn ? "Great! Guided breathing set completed ✓" : "أحسنتِ! تم إتمام جولة التنفس والتأهيل بنجاح ✓", "success");
+                        return;
+                    }
+                    st.cycle++;
+                    st.phase = "inhale";
+                    st.phaseTotal = Math.max(1, bp.inhaleSec || 4);
+                }
+                st.secLeft = st.phaseTotal;
+            }
+            this.updateBreathPacerDom(prefix);
+        }, 1000);
+    },
+
     // فتح تفاصيل التمرين الكاملة
     openExerciseDetail(exId, customNameEn = null) {
+        this.stopBreathPacer();
         const rawEx = getExerciseById(exId);
         const container = document.getElementById("exerciseDetailModalContent");
         if (!container || !rawEx) return;
@@ -2681,11 +2906,13 @@ const IronApp = {
                 <button onclick="closeModal('exerciseDetailModal')" class="text-gray-400 hover:text-white text-xl">✕</button>
             </div>
 
-            <div class="w-full h-56 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 mb-4 flex items-center justify-center p-2">
+            <div class="w-full h-56 sm:h-64 bg-[#0b1220] rounded-2xl overflow-hidden border border-slate-800 mb-4 flex items-center justify-center p-2">
                 <img src="${ex.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${trMuscle(ex.muscle)}')" class="w-full h-full object-contain" alt="${titleEn}">
             </div>
 
             <div class="space-y-4 text-xs leading-relaxed">
+                ${this.renderBreathPacerHtml(rawEx, "detail", 8)}
+
                 <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
                     <strong class="text-emerald-400 block mb-1">${isEn ? '🏁 Setup & Positioning:' : '🏁 وضعية الاستعداد والتثبيت (Setup):'}</strong>
                     <p class="text-gray-300">${ex.setup}</p>

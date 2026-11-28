@@ -804,7 +804,10 @@ const IronLiveGym = {
         const ex = w.exercises[this.activeExerciseIndex];
         const rawDetails = ex.details || { nameEn: ex.displayNameEn, gif: "", muscle: "Workout", execution: "" };
         const details = typeof IronI18n !== "undefined" ? IronI18n.trExercise(rawDetails) : rawDetails;
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const isRehab = w.programId === "prog_csection" || rawDetails.muscle === "بعد الولادة القيصرية";
         const exerciseTitleEn = ex.displayNameEn || details.nameEn;
+        const exerciseTitleDisp = isRehab && !isEn && rawDetails.nameAr ? rawDetails.nameAr : exerciseTitleEn;
 
         const txt = (k, v) => typeof IronI18n !== "undefined" ? IronI18n.t(k, v) : k;
         const doneExercisesInSession = w.exercises
@@ -838,13 +841,15 @@ const IronLiveGym = {
             </div>
 
             <!-- مؤشر التنقل بين تمارين اليوم (عمودان على الجوال، صفان متناسقان على الشاشات الأوسع) -->
-            <div id="liveGymCardioSlot" class="mb-3">
-                ${this.renderCardioSectionHtml()}
-            </div>
+            ${w.programId === "prog_csection" ? "" : `
+                <div id="liveGymCardioSlot" class="mb-3">
+                    ${this.renderCardioSectionHtml()}
+                </div>
+            `}
 
             <div class="live-gym-ex-tabs grid gap-1.5 sm:gap-2 mb-3" dir="ltr" style="--gym-cols: ${Math.max(2, Math.ceil(w.exercises.length / 2))};">
                 ${w.exercises.map((item, idx) => {
-                    const label = item.displayNameEn || item.details?.nameEn || `Exercise ${idx + 1}`;
+                    const label = (isRehab && !isEn && item.details?.nameAr) ? item.details.nameAr : (item.displayNameEn || item.details?.nameEn || `Exercise ${idx + 1}`);
                     const prefix = item.pair ? `${item.pair}.` : `${idx + 1}.`;
                     const doneSetsCount = item.sets.filter(s => s.completed).length;
                     const totalSetsCount = item.sets.length;
@@ -857,7 +862,7 @@ const IronLiveGym = {
                         ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${isActive ? 'bg-slate-950/30 text-slate-950' : 'bg-amber-500/20 text-amber-400'}">⚡ ${doneSetsCount}/${totalSetsCount}</span>`
                         : '';
                     return `
-                        <button onclick="IronLiveGym.activeExerciseIndex = ${idx}; IronLiveGym.saveDraftSession(); IronLiveGym.renderLiveGymModal();" 
+                        <button onclick="if(typeof IronApp!=='undefined'&&IronApp.stopBreathPacer)IronApp.stopBreathPacer(); IronLiveGym.activeExerciseIndex = ${idx}; IronLiveGym.saveDraftSession(); IronLiveGym.renderLiveGymModal();" 
                             class="px-2.5 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between gap-1.5 text-left min-w-0 ${isActive ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' : isAllDone ? 'bg-emerald-950/50 text-emerald-300 border border-emerald-500/30' : isPartialDone ? 'bg-amber-950/40 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}">
                             <span class="truncate" title="${prefix} ${label}">${prefix} ${label}</span>
                             ${progressBadge}
@@ -882,7 +887,7 @@ const IronLiveGym = {
             <!-- بطاقة التمرين الحالي النشط -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4">
                 <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 items-center">
-                    <div class="relative w-full sm:w-44 h-36 sm:h-44 rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex-shrink-0">
+                    <div class="relative ${isRehab ? 'w-full sm:w-56 h-44 sm:h-48 bg-[#0b1220]' : 'w-full sm:w-44 h-36 sm:h-44 bg-slate-950'} rounded-xl overflow-hidden border border-slate-800 flex-shrink-0">
                         <img src="${details.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${exerciseTitleEn}')" class="w-full h-full object-contain" alt="${exerciseTitleEn}">
                         ${ex.pair ? `
                             <div class="absolute top-2 left-2 bg-amber-500 text-slate-950 px-2 py-0.5 rounded text-[11px] font-black">
@@ -893,17 +898,17 @@ const IronLiveGym = {
 
                     <div class="flex-1 w-full min-w-0">
                         <div class="flex justify-between items-start gap-2">
-                            <div dir="ltr" class="text-left min-w-0">
+                            <div dir="${isRehab && !isEn ? 'rtl' : 'ltr'}" class="${isRehab && !isEn ? 'text-right' : 'text-left'} min-w-0">
                                 <div class="text-[11px] text-emerald-400 font-bold uppercase tracking-wide mb-0.5">
                                     ${txt("gym_ex_of", { idx: this.activeExerciseIndex + 1, total: w.exercises.length })}
                                 </div>
-                                <h2 class="text-lg sm:text-xl font-black text-white leading-tight break-words">${exerciseTitleEn}</h2>
+                                <h2 class="text-base sm:text-xl font-black text-white leading-tight break-words">${exerciseTitleDisp}</h2>
                                 <div class="text-xs text-gray-400 font-mono mt-1">${details.equipment || ''}</div>
                             </div>
                             <!-- زر اقتراح بديل للجهاز المشغول -->
                             <button onclick="IronLiveGym.openAlternativesModal(${this.activeExerciseIndex})" 
                                 class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
-                                <span>${txt("gym_busy")}</span>
+                                <span>${isRehab ? (isEn ? "🔄 Alternative" : "🔄 تمرين بديل") : txt("gym_busy")}</span>
                             </button>
                         </div>
 
@@ -922,9 +927,16 @@ const IronLiveGym = {
                             </div>
                         </div>
 
-                        ${details.execution ? `<p class="text-xs text-gray-300 leading-relaxed"><strong class="text-emerald-400">${txt("gym_tech")}</strong> ${details.execution}</p>` : ''}
+                        ${isRehab ? `
+                            <div class="space-y-1.5 text-xs leading-relaxed">
+                                ${details.setup ? `<p class="text-gray-300"><strong class="text-emerald-400">${isEn ? '🏁 Pose:' : '🏁 الوضعية:'}</strong> ${details.setup}</p>` : ''}
+                                ${details.execution ? `<p class="text-gray-300"><strong class="text-cyan-300">${isEn ? '🎯 Move:' : '🎯 الحركة:'}</strong> ${details.execution}</p>` : ''}
+                                ${details.breathing ? `<p class="text-sky-300 font-bold">💨 ${details.breathing}</p>` : ''}
+                            </div>
+                        ` : `${details.execution ? `<p class="text-xs text-gray-300 leading-relaxed"><strong class="text-emerald-400">${txt("gym_tech")}</strong> ${details.execution}</p>` : ''}`}
                     </div>
                 </div>
+                ${isRehab && typeof IronApp !== "undefined" && IronApp.renderBreathPacerHtml ? `<div class="mt-3">${IronApp.renderBreathPacerHtml(rawDetails, "gym", parseInt(ex.repsTarget) || 8)}</div>` : ''}
             </div>
 
             <!-- جدول الجولات وتسجيل الأوزان -->
@@ -934,7 +946,7 @@ const IronLiveGym = {
                         <span>${txt("gym_log_title")} (${ex.setsTarget} × ${ex.repsTarget})</span>
                     </h4>
                     <div class="flex items-center gap-2">
-                        <span class="text-xs text-gray-400 hidden sm:inline">${txt("gym_log_hint")}</span>
+                        <span class="text-xs text-gray-400 hidden sm:inline">${isRehab ? (isEn ? "Complete each gentle set safely" : "أكمل كل جولة بهدوء ودون ألم") : txt("gym_log_hint")}</span>
                         <button type="button" onclick="IronLiveGym.resetExerciseSets(${this.activeExerciseIndex})"
                             class="px-2.5 py-1 bg-slate-800 hover:bg-rose-500/20 text-gray-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/30 rounded-lg text-[11px] font-bold transition whitespace-nowrap">
                             ${txt("gym_reset_ex_btn")}
@@ -945,7 +957,7 @@ const IronLiveGym = {
                 <div class="space-y-2 max-h-[38vh] overflow-y-auto pr-0.5 sm:pr-1">
                     <div class="grid grid-cols-12 gap-1.5 sm:gap-2 text-center text-[10px] sm:text-[11px] font-bold text-gray-400 px-1.5 sm:px-2" dir="ltr">
                         <div class="col-span-2">Set</div>
-                        <div class="col-span-3">Weight</div>
+                        <div class="col-span-3">${isRehab ? (isEn ? "Feel / Note" : "الشعور / المقاومة") : "Weight"}</div>
                         <div class="col-span-3">Reps</div>
                         <div class="col-span-4">Done</div>
                     </div>
@@ -956,7 +968,7 @@ const IronLiveGym = {
                                 #${s.setNumber}
                             </div>
                             <div class="col-span-3">
-                                <input type="number" placeholder="kg" value="${s.weight}" 
+                                <input type="${isRehab ? 'text' : 'number'}" placeholder="${isRehab ? (isEn ? 'Easy' : 'مريح') : 'kg'}" value="${s.weight}" 
                                     oninput="IronLiveGym.currentWorkout.exercises[${this.activeExerciseIndex}].sets[${sIdx}].weight = this.value; IronLiveGym.saveDraftSession();"
                                     class="w-full bg-slate-900 border border-slate-700/80 rounded-lg p-1.5 text-center text-xs text-white font-bold focus:border-emerald-500 outline-none">
                             </div>
