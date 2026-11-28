@@ -381,8 +381,9 @@ const IronApp = {
                     const dispName = typeof IronI18n !== "undefined" ? IronI18n.trName(tr) : tr.name;
                     const dispGoal = typeof IronI18n !== "undefined" ? IronI18n.trGoal(tr.goal) : tr.goal;
                     const dispProv = typeof IronI18n !== "undefined" ? IronI18n.trProvider(tr.authProvider) : (tr.authProvider || "OTP");
+                    const userHandle = tr.username ? ` • <span class="font-mono text-cyan-300" dir="ltr">@${tr.username}</span>` : "";
                     previewBox.innerHTML = `
-                        <div class="font-black text-emerald-400 mb-1">${dispName} • ${dispProv} ✅</div>
+                        <div class="font-black text-emerald-400 mb-1">${dispName} • ${dispProv}${userHandle} ✅</div>
                         <div class="text-gray-300 font-bold">${dispGoal} • ${tr.calories} kcal • ${tr.program}</div>
                     `;
                     previewBox.classList.remove("hidden");
@@ -2777,13 +2778,11 @@ const IronApp = {
         return `+${code}${digits}`;
     },
 
-    // تسجيل الدخول برقم الجوال (بكود الدولة/المحافظة) + الرقم السري
+    // تسجيل الدخول باسم المستخدم وكلمة المرور
     async handleLogin(e) {
         e.preventDefault();
-        const code = document.getElementById("loginCountryCode")?.value || "+966";
-        localStorage.setItem("iron_dial_code", code);
-        const u = this.buildFullPhone(code, document.getElementById("loginUsername").value);
-        const p = document.getElementById("loginPassword").value;
+        const u = (document.getElementById("loginUsername")?.value || "").trim();
+        const p = document.getElementById("loginPassword")?.value || "";
         const err = document.getElementById("loginError");
         const submitBtn = e.target.querySelector('button[type="submit"]');
         if (err) err.classList.add("hidden");
@@ -4006,7 +4005,8 @@ const IronApp = {
 
             if (res && res.success) {
                 this.selectedSubscriptionMonths = Number(w.selectedPackageMonths ?? 1);
-                showToast(this.t("signup_created_toast"), "success");
+                const createdUsername = res.user?.username ? ` (@${res.user.username})` : "";
+                showToast(`${this.t("signup_created_toast")}${createdUsername}`, "success");
                 this.renderUserHeader(res.user);
                 this.updateImpersonationBanner(res.user);
                 this.renderAppViews(res.user);

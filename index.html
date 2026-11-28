@@ -185,31 +185,18 @@
                     </button>
                 </div>
 
-                <!-- 1. لوحة تسجيل الدخول (رقم الجوال بكود الدولة/المحافظة + الرقم السري) -->
+                <!-- 1. لوحة تسجيل الدخول (اسم المستخدم + كلمة المرور) -->
                 <div id="loginPanel" class="space-y-4 relative z-10">
                     <form id="loginForm" onsubmit="IronApp.handleLogin(event)" class="space-y-4">
                         <div>
-                            <label class="block text-xs font-bold text-gray-300 mb-1.5" data-i18n="login_username">رقم الجوال (بكود الدولة / المحافظة) *</label>
-                            <div class="flex gap-1.5 sm:gap-2" dir="ltr">
-                                <select id="loginCountryCode" class="w-[104px] sm:w-[150px] bg-slate-950/90 border border-slate-700/80 rounded-xl px-2 sm:px-2.5 py-2.5 sm:py-3 text-xs text-emerald-400 font-black outline-none focus:border-emerald-500 flex-shrink-0 truncate">
-                                    <option value="+966">🇸🇦 +966 (السعودية)</option>
-                                    <option value="+20">🇪🇬 +20 (مصر)</option>
-                                    <option value="+971">🇦🇪 +971 (الإمارات)</option>
-                                    <option value="+965">🇰🇼 +965 (الكويت)</option>
-                                    <option value="+974">🇶🇦 +974 (قطر)</option>
-                                    <option value="+973">🇧🇭 +973 (البحرين)</option>
-                                    <option value="+968">🇴🇲 +968 (عمان)</option>
-                                    <option value="+962">🇯🇴 +962 (الأردن)</option>
-                                    <option value="custom">🌍 كود آخر (+)</option>
-                                </select>
-                                <input type="text" id="loginUsername" required dir="ltr" placeholder="05xxxxxxxx / 01xxxxxxxx" data-i18n-placeholder="login_username_ph"
-                                    class="flex-1 min-w-0 bg-slate-950/80 border border-slate-700/80 rounded-xl px-2.5 sm:px-3.5 py-2.5 sm:py-3 text-xs sm:text-sm text-white font-bold placeholder-gray-500 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none">
-                            </div>
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5" data-i18n="login_username">اسم المستخدم (Username)</label>
+                            <input type="text" id="loginUsername" required autocomplete="username" placeholder="أدخل اسم المستخدم..." data-i18n-placeholder="login_username_ph"
+                                class="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-4 py-3 text-sm text-white font-bold placeholder-gray-500 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-gray-300 mb-1.5" data-i18n="login_password">الرقم السري (Password) *</label>
-                            <input type="password" id="loginPassword" required placeholder="••••••••" 
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5" data-i18n="login_password">كلمة المرور (Password)</label>
+                            <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••" 
                                 class="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-4 py-3 text-sm text-white font-bold placeholder-gray-500 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none">
                         </div>
 
@@ -220,8 +207,8 @@
                         </button>
                     </form>
 
-                    <!-- طريقة دخول أخرى: برقم الجوال + OTP بدون كلمة مرور -->
-                    <div id="loginPhoneOtpSection" class="space-y-3 pt-2">
+                    <!-- قسم الدخول السريع بالجوال (مخفي للحفاظ على الدخول باسم المستخدم وكلمة المرور) -->
+                    <div id="loginPhoneOtpSection" class="hidden space-y-3 pt-2">
                         <div class="flex items-center gap-2 text-[10px] font-black text-gray-400 uppercase tracking-wider">
                             <div class="h-px flex-1 bg-slate-800"></div>
                             <span data-i18n="login_or_phone_otp">أو تسجيل الدخول برمز الجوال السريع (OTP)</span>
