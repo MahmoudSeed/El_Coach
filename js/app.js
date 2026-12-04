@@ -3650,6 +3650,7 @@ const IronApp = {
         const signupCont = document.getElementById("signupContainer");
         const tabLogin = document.getElementById("authTabLogin");
         const tabSignup = document.getElementById("authTabSignup");
+        const showcase = document.getElementById("authConversionShowcase");
 
         this.showSignupError("");
         const loginErr = document.getElementById("loginError");
@@ -3662,6 +3663,7 @@ const IronApp = {
                 cardCont.classList.remove("max-w-md");
                 cardCont.classList.add("max-w-lg");
             }
+            if (showcase) showcase.classList.add("hidden");
             if (loginPanel) loginPanel.classList.add("hidden");
             if (signupCont) signupCont.classList.remove("hidden");
             if (tabSignup) tabSignup.className = "py-2 px-1.5 sm:px-3 rounded-xl text-[10.5px] sm:text-xs font-black bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 transition whitespace-nowrap";
@@ -3674,6 +3676,7 @@ const IronApp = {
                 cardCont.classList.remove("max-w-lg");
                 cardCont.classList.add("max-w-md");
             }
+            if (showcase) showcase.classList.remove("hidden");
             if (signupCont) signupCont.classList.add("hidden");
             if (loginPanel) loginPanel.classList.remove("hidden");
             if (tabLogin) tabLogin.className = "py-2 px-1.5 sm:px-3 rounded-xl text-[10.5px] sm:text-xs font-black bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 transition whitespace-nowrap";
@@ -4950,6 +4953,11 @@ const IronApp = {
     renderAuthShowcaseAndFaq() {
         const container = document.getElementById("authConversionShowcase");
         if (!container) return;
+        if (this.signupState?.mode === "signup") {
+            container.classList.add("hidden");
+        } else {
+            container.classList.remove("hidden");
+        }
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
 
         const previews = isEn ? [
