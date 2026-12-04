@@ -121,8 +121,12 @@
                 <button onclick="IronApp.switchTab('checkin')" class="tab-btn-desktop px-4 py-2 rounded-xl text-xs font-bold text-gray-300 hover:text-white transition" data-tab="checkin" data-i18n="nav_checkin">المتابعة والواتساب</button>
             </nav>
 
-            <!-- زر تبديل اللغة + تبديل النمط (داكن / فاتح) + معلومات المستخدم -->
+            <!-- زر تثبيت التطبيق + تبديل اللغة + تبديل النمط (داكن / فاتح) + معلومات المستخدم -->
             <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap justify-end ms-auto">
+                <button id="pwaInstallHeaderBtn" onclick="IronApp.handlePwaInstallClick()" class="theme-toggle-btn whitespace-nowrap" title="تثبيت التطبيق على الجوال" aria-label="Install App">
+                    <span class="theme-icon">📲</span>
+                    <span class="hidden sm:inline" data-i18n="pwa_install_short">تثبيت</span>
+                </button>
                 <button id="langToggleBtn" onclick="IronApp.toggleLanguage()" class="theme-toggle-btn whitespace-nowrap" title="Switch Language / تغيير اللغة" aria-label="Switch Language">
                     <span class="theme-icon">🌐</span>
                     <span id="langToggleLabel">EN</span>
@@ -161,7 +165,7 @@
         <!-- ============================================================= -->
         <!-- شاشة تسجيل الدخول والاشتراك (AUTH & ONBOARDING VIEW) -->
         <!-- ============================================================= -->
-        <section id="authView" class="hidden min-h-[70vh] flex items-center justify-center py-4 sm:py-8">
+        <section id="authView" class="hidden min-h-[70vh] flex flex-col items-center justify-center gap-6 py-4 sm:py-8">
             <div id="authCardContainer" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-8 max-w-md w-full shadow-2xl relative overflow-hidden transition-all duration-300">
                 <div class="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl"></div>
                 <div class="text-center mb-5 sm:mb-6 relative z-10">
@@ -355,6 +359,11 @@
 
                 <div class="mt-6 pt-5 border-t border-slate-800 text-center text-xs text-gray-400 relative z-10 space-y-2.5">
                     <span class="block" data-i18n="login_footer">للاشتراك والحصول على حساب، اختر تبويب «اشتراك عميل جديد» بالأعلى أو تواصل مع الكوتش عبر واتساب.</span>
+                    <div class="pt-1">
+                        <button type="button" onclick="IronApp.handlePwaInstallClick()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-black transition" data-i18n="pwa_install_cta">
+                            📲 ثبّت التطبيق على جوالك (آيفون / أندرويد)
+                        </button>
+                    </div>
                     <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold pt-1">
                         <a href="?policy=terms" onclick="event.preventDefault();IronApp.openLegalModal('terms')" class="text-emerald-400 hover:underline" data-i18n="legal_terms_link">الشروط والأحكام</a>
                         <span class="text-slate-600">•</span>
@@ -365,6 +374,11 @@
                         <a href="?policy=contact" onclick="event.preventDefault();IronApp.openLegalModal('contact')" class="text-emerald-400 hover:underline" data-i18n="legal_contact_link">تواصل معنا</a>
                     </div>
                 </div>
+            </div>
+
+            <!-- معاينة المنصة للمشترك الجديد + الأسئلة الشائعة (Conversion Showcase & FAQ) -->
+            <div id="authConversionShowcase" class="w-full max-w-4xl space-y-5">
+                <!-- يتم توليدها ديناميكياً عبر IronApp.renderAuthShowcaseAndFaq() -->
             </div>
         </section>
 
@@ -383,6 +397,9 @@
                 <p id="expiredDescText" class="text-xs sm:text-sm text-gray-300 mt-2 leading-relaxed" data-i18n="expired_desc">
                     شكراً لالتزامك يا بطل! لتجديد خطتك التدريبية والغذائية ومواصلة المتابعة مع الكوتش، يرجى تجديد الاشتراك عبر إحدى وسائل الدفع المعتمدة أدناه.
                 </p>
+                <div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-black" data-i18n="expired_trust_badge">
+                    🛡️ تفعيل سريع ومضمون • باقات مرنة تبدأ من 1 ر.س
+                </div>
 
                 <!-- ملخص خطة العميل الجديد بانتظار التفعيل -->
                 <div id="pendingPlanPreviewBox" class="hidden bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-3.5 mt-4 text-xs"></div>
@@ -1563,6 +1580,21 @@
                         </button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 11. نافذة تثبيت التطبيق على الجوال (PWA Install Guide Modal for iOS & Android) -->
+    <div id="pwaInstallModal" class="modal-overlay">
+        <div class="modal-container p-4 sm:p-6 max-w-md">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4 gap-2">
+                <h3 class="text-base font-black text-white flex items-center gap-2" data-i18n="pwa_modal_title">
+                    📲 تثبيت تطبيق IronCoach Pro على جوالك
+                </h3>
+                <button type="button" onclick="closeModal('pwaInstallModal')" class="text-gray-400 hover:text-white text-lg px-2 py-0.5">✕</button>
+            </div>
+            <div id="pwaInstallModalBody" class="space-y-4">
+                <!-- يتم تعبئتها ديناميكياً عبر IronApp.renderPwaInstallModalBody() -->
             </div>
         </div>
     </div>

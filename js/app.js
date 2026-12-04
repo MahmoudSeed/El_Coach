@@ -56,10 +56,11 @@ const IronApp = {
     },
 
     async init() {
-        // 1. تهيئة النمط (الداكن / الفاتح) واللغة (العربية / الإنجليزية) وكود الاتصال المحفوظ
+        // 1. تهيئة النمط (الداكن / الفاتح) واللغة (العربية / الإنجليزية) وكود الاتصال المحفوظ ودعم التثبيت PWA
         this.initTheme();
         this.initLanguage();
         this.initDialCodeSelectors();
+        this.initPwaInstallSupport();
         this.initEventListeners();
 
         // 2. تحميل إعدادات الكوتش والدفع من Supabase وجلب الجلسة السحابية
@@ -147,6 +148,7 @@ const IronApp = {
             this.updateImpersonationBanner(user);
             if (!user) {
                 this.refreshSignupHeaderLabels();
+                this.renderAuthShowcaseAndFaq();
             } else if (user.role === "coach" && typeof IronCoachPanel !== "undefined") {
                 IronCoachPanel.renderCoachDashboard();
             } else if (user.role === "trainee") {
@@ -354,6 +356,7 @@ const IronApp = {
 
         if (!user) {
             authView.classList.remove("hidden");
+            this.renderAuthShowcaseAndFaq();
             return;
         }
 
@@ -4807,6 +4810,323 @@ const IronApp = {
     async handleCompleteClientSignup(e) {
         if (e) e.preventDefault();
         await this.completeWizardAccount({ openPayment: true });
+    },
+
+    // =========================================================================
+    // دعم تثبيت التطبيق على الجوال (PWA) + معاينة البرنامج والأسئلة الشائعة
+    // =========================================================================
+    deferredPwaPrompt: null,
+    isPwaStandalone: false,
+    openFaqIndex: 0,
+
+    initPwaInstallSupport() {
+        try {
+            this.isPwaStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        } catch {
+            this.isPwaStandalone = false;
+        }
+        this.updatePwaInstallButtonState();
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            this.deferredPwaPrompt = e;
+            this.updatePwaInstallButtonState();
+        });
+
+        window.addEventListener("appinstalled", () => {
+            this.deferredPwaPrompt = null;
+            this.isPwaStandalone = true;
+            this.updatePwaInstallButtonState();
+            closeModal("pwaInstallModal");
+            const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+            showToast(isEn ? "IronCoach Pro installed on your home screen! 🎉" : "تم تثبيت تطبيق IronCoach Pro على شاشتك الرئيسية! 🎉", "success");
+        });
+    },
+
+    updatePwaInstallButtonState() {
+        const btn = document.getElementById("pwaInstallHeaderBtn");
+        if (!btn) return;
+        if (this.isPwaStandalone) {
+            btn.classList.add("hidden");
+        } else {
+            btn.classList.remove("hidden");
+        }
+    },
+
+    async handlePwaInstallClick() {
+        if (this.deferredPwaPrompt) {
+            try {
+                this.deferredPwaPrompt.prompt();
+                const choice = await this.deferredPwaPrompt.userChoice;
+                if (choice && choice.outcome === "accepted") {
+                    this.deferredPwaPrompt = null;
+                    this.updatePwaInstallButtonState();
+                    return;
+                }
+            } catch {}
+        }
+        this.renderPwaInstallModalBody();
+        openModal("pwaInstallModal");
+    },
+
+    async copyAppLinkForBrowser() {
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const url = window.location.origin + window.location.pathname;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(url);
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = url;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+            }
+            showToast(isEn ? "Platform link copied! Open it in Safari or Chrome 📋" : "تم نسخ رابط المنصة! افتحه الآن في Safari أو Chrome لتثبيت التطبيق 📋", "success");
+        } catch {
+            showToast(url, "info");
+        }
+    },
+
+    renderPwaInstallModalBody() {
+        const body = document.getElementById("pwaInstallModalBody");
+        if (!body) return;
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const ua = navigator.userAgent || "";
+        const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+
+        body.innerHTML = `
+            <p class="text-xs text-gray-300 leading-relaxed">
+                ${isEn
+                    ? "Add IronCoach Pro to your home screen for instant app-like launch, saved sessions, and faster mobile access without an app store."
+                    : "أضف أيقونة IronCoach Pro إلى شاشتك الرئيسية لتشغيل المنصة كتطبيق مستقل وسريع بملء الشاشة بدون الحاجة لمتجر التطبيقات."}
+            </p>
+
+            ${this.deferredPwaPrompt ? `
+                <button type="button" onclick="IronApp.handlePwaInstallClick()"
+                    class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/20 hover:opacity-90 transition">
+                    📲 ${isEn ? "Install App Now (1-Tap)" : "تثبيت التطبيق الآن بضغطة واحدة"}
+                </button>
+            ` : ""}
+
+            <div class="space-y-3">
+                <div class="bg-slate-950/75 border ${isIos ? 'border-sky-500/50' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black text-white">🍎 ${isEn ? "iPhone & iPad (Safari)" : "أجهزة آيفون وآيباد (Safari)"}</span>
+                        ${isIos ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-black">${isEn ? "Your Device" : "جهازك الحالي"}</span>` : ""}
+                    </div>
+                    <ol class="text-[11px] text-gray-300 space-y-1 list-decimal list-inside leading-relaxed">
+                        <li>${isEn ? "Open this page in Safari (if inside WhatsApp, copy the link below first)." : "افتح الرابط في متصفح Safari (إن كنت داخل واتساب انسخ الرابط بالأسفل أولاً)."}</li>
+                        <li>${isEn ? "Tap the Share icon (⬆️) at the bottom bar." : "اضغط على أيقونة المشاركة (⬆️) في شريط Safari السفلي."}</li>
+                        <li>${isEn ? "Scroll and tap \"Add to Home Screen\" (+) then \"Add\"." : "اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen) ثم «إضافة»."}</li>
+                    </ol>
+                </div>
+
+                <div class="bg-slate-950/75 border ${!isIos ? 'border-emerald-500/45' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black text-white">🤖 ${isEn ? "Android (Chrome / Edge)" : "أجهزة أندرويد (Chrome / Edge)"}</span>
+                        ${!isIos ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-black">${isEn ? "Recommended" : "موصى به"}</span>` : ""}
+                    </div>
+                    <ol class="text-[11px] text-gray-300 space-y-1 list-decimal list-inside leading-relaxed">
+                        <li>${isEn ? "Open this page in Google Chrome." : "افتح الرابط في متصفح Google Chrome."}</li>
+                        <li>${isEn ? "Tap the top menu (⋮) and choose \"Install app\" or \"Add to Home screen\"." : "اضغط قائمة المتصفح (⋮) بالأعلى واختر «تثبيت التطبيق» أو «الإضافة للشاشة الرئيسية»."}</li>
+                    </ol>
+                </div>
+            </div>
+
+            <button type="button" onclick="IronApp.copyAppLinkForBrowser()"
+                class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs font-black transition">
+                📋 ${isEn ? "Copy Platform Link (for Safari / Chrome)" : "نسخ رابط المنصة لفتحه في Safari أو Chrome"}
+            </button>
+        `;
+    },
+
+    toggleFaqItem(idx) {
+        this.openFaqIndex = this.openFaqIndex === idx ? -1 : idx;
+        this.renderAuthShowcaseAndFaq();
+    },
+
+    renderAuthShowcaseAndFaq() {
+        const container = document.getElementById("authConversionShowcase");
+        if (!container) return;
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+
+        const previews = isEn ? [
+            {
+                img: "Training Programs/Push_pull_legs.png",
+                icon: "🏋️",
+                badge: "Gym & Split Plans",
+                title: "Illustrated Workouts + Flexible Cardio",
+                desc: "Step-by-step sets, rest timer, weight logging, and multi-machine cardio splitting."
+            },
+            {
+                img: "",
+                icon: "🏡",
+                badge: "Home & Postpartum",
+                title: "Home Fitness & Safe Rehab Phases",
+                desc: "Home workouts and guided C-section recovery phases with breath pacer & safe poses."
+            },
+            {
+                img: "",
+                icon: "🥗",
+                badge: "Smart Nutrition",
+                title: "Calorie & Meal Plan Generator",
+                desc: "Automated calorie & macro calculation with daily meal tracker and clean food options."
+            },
+            {
+                img: "",
+                icon: "📱",
+                badge: "App + Coaching",
+                title: "Direct WhatsApp Check-ins & PWA App",
+                desc: "Track weekly progression charts, share updates with your coach, and install on mobile."
+            }
+        ] : [
+            {
+                img: "Training Programs/Push_pull_legs.png",
+                icon: "🏋️",
+                badge: "برامج الجيم + الكارديو",
+                title: "جداول تمرين مصورة + كارديو مرن",
+                desc: "تسجيل الأوزان والجولات، مؤقت راحة صوتي، وتقسيم وقت الكارديو على أكثر من جهاز."
+            },
+            {
+                img: "",
+                icon: "🏡",
+                badge: "المنزل + التأهيل",
+                title: "تمارين منزلية وتأهيل ما بعد الولادة",
+                desc: "برامج منزلية شاملة ومراحل تأهيل قيصرية آمنة بمرشد تنفس وتوضيح حركي عملي."
+            },
+            {
+                img: "",
+                icon: "🥗",
+                badge: "التغذية المحسوبة",
+                title: "حاسبة السعرات ومولد الوجبات",
+                desc: "تحديد احتياجك من السعرات والبروتين والكارب يومياً مع متابعة الوجبات المنجزة."
+            },
+            {
+                img: "",
+                icon: "📱",
+                badge: "متابعة + تطبيق جوال",
+                title: "متابعة مع الكوتش وتثبيت على الجوال",
+                desc: "تقارير تطور بالأرقام والرسوم البيانية ومراسلة الكوتش عبر واتساب بضغطة واحدة."
+            }
+        ];
+
+        const faqs = isEn ? [
+            {
+                q: "How do I receive my workout and meal plan after subscribing?",
+                a: "Right after confirming your subscription, your custom calorie plan and assigned workout split unlock immediately inside your account with illustrated exercises."
+            },
+            {
+                q: "Are the programs suitable for beginners or working out at home?",
+                a: "Yes. During the simple 5-step onboarding, you choose your goal, training location (Gym or Home), and level so your plan fits you safely."
+            },
+            {
+                q: "How do I follow up with the coach if I have questions?",
+                a: "Inside the Check-in & WhatsApp tab, you can send your weekly progress, weight, and adherence summary directly to the coach with one tap."
+            },
+            {
+                q: "What subscription packages are available?",
+                a: "Flexible plans start from a 1-day trial (1 SAR) up to 1-month, 2-month, and 3-month packages, with quick verification and renewal."
+            },
+            {
+                q: "Can I use it like a mobile app on iPhone & Android?",
+                a: "Yes! Tap the Install button above to add IronCoach Pro to your home screen in seconds on Safari (iOS) or Chrome (Android)."
+            }
+        ] : [
+            {
+                q: "كيف أستلم جدولي التدريبي ونظامي الغذائي بعد الاشتراك؟",
+                a: "فور تفعيل اشتراكك تفتح خطتك الغذائية المحسوبة وجدولك التدريبي بالصور والتكرارات مباشرة داخل حسابك وتبدأ التنفيذ فوراً."
+            },
+            {
+                q: "هل البرامج مناسبة للمبتدئين أو التمرين في المنزل؟",
+                a: "نعم بالتأكيد. خلال خطوات التسجيل الخمس تحدد هدفك ومكان تمرينك (جيم أو منزل أو تأهيل) ليتم ضبط البرنامج الأنسب لمستواك."
+            },
+            {
+                q: "كيف أتابع مع الكوتش لو احتجت تعديل أو استفسار؟",
+                a: "من تبويب «المتابعة والواتساب» داخل حسابك ترسل ملخص التزامك وأوزانك مباشرة للكوتش وتتابع معه أولاً بأول."
+            },
+            {
+                q: "ما هي الباقات المتوفرة وكيف يتم التفعيل؟",
+                a: "تتوفر باقات مرنة تبدأ من تجربة يوم (1 ر.س) وحتى شهر وشهرين و3 شهور، مع تفعيل سريع بعد إتمام الدفع أو رفع الإيصال."
+            },
+            {
+                q: "هل يعمل الموقع كتطبيق على الآيفون والأندرويد؟",
+                a: "نعم، يمكنك تثبيت المنصة كأيقونة تطبيق على شاشتك الرئيسية في ثوانٍ بالضغط على زر «📲 تثبيت التطبيق»."
+            }
+        ];
+
+        container.innerHTML = `
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-black mb-1">
+                            ✨ ${isEn ? "INSIDE THE PLATFORM" : "نظرة من داخل المنصة"}
+                        </span>
+                        <h3 class="text-base sm:text-lg font-black text-white">${isEn ? "Everything You Need in One Place" : "كل ما تحتاجه لنتيجتك في مكان واحد"}</h3>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="IronApp.handlePwaInstallClick()"
+                            class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-black transition">
+                            📲 ${isEn ? "Install App" : "تثبيت التطبيق"}
+                        </button>
+                        <button type="button" onclick="IronApp.switchAuthMode('signup'); document.getElementById('authCardContainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });"
+                            class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/20 hover:opacity-90 transition">
+                            ✨ ${isEn ? "Start Your Plan Now" : "ابدأ اشتراكك الآن"}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    ${previews.map(card => `
+                        <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2.5 hover:border-emerald-500/40 transition">
+                            <div class="space-y-2">
+                                ${card.img ? `
+                                    <div class="h-24 rounded-xl bg-[#0b1220] border border-slate-800 overflow-hidden flex items-center justify-center p-1">
+                                        <img src="${card.img}" onerror="this.style.display='none'" alt="${card.title}" class="w-full h-full object-contain" loading="lazy">
+                                    </div>
+                                ` : `
+                                    <div class="h-24 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col items-center justify-center gap-1.5 text-center p-2">
+                                        <span class="text-2xl">${card.icon}</span>
+                                        <span class="text-[10px] font-black text-emerald-400">${card.badge}</span>
+                                    </div>
+                                `}
+                                <div class="inline-block px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[10px] font-black">${card.icon} ${card.badge}</div>
+                                <h4 class="text-xs font-black text-white leading-snug">${card.title}</h4>
+                                <p class="text-[11px] text-gray-300 leading-relaxed">${card.desc}</p>
+                            </div>
+                        </div>
+                    `).join("")}
+                </div>
+            </div>
+
+            <!-- الأسئلة الشائعة التفاعلية قبل الاشتراك -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm sm:text-base font-black text-white">💬 ${isEn ? "Frequently Asked Questions" : "الأسئلة الشائعة قبل الاشتراك"}</h3>
+                    <span class="text-[11px] font-bold text-emerald-400">${isEn ? `${faqs.length} Quick Answers` : `${faqs.length} إجابات سريعة`}</span>
+                </div>
+                <div class="space-y-2">
+                    ${faqs.map((item, idx) => {
+                        const isOpen = this.openFaqIndex === idx;
+                        return `
+                            <div class="bg-slate-950/75 border ${isOpen ? 'border-emerald-500/45' : 'border-slate-800'} rounded-2xl overflow-hidden transition">
+                                <button type="button" onclick="IronApp.toggleFaqItem(${idx})" aria-expanded="${isOpen}"
+                                    class="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-start">
+                                    <span class="text-xs font-black text-white">${item.q}</span>
+                                    <span class="w-6 h-6 rounded-lg bg-slate-800 text-emerald-400 flex items-center justify-center font-black text-xs flex-shrink-0">${isOpen ? "−" : "+"}</span>
+                                </button>
+                                ${isOpen ? `
+                                    <div class="px-3.5 pb-3 text-[11px] text-gray-300 leading-relaxed border-t border-slate-800/60 pt-2">
+                                        ${item.a}
+                                    </div>
+                                ` : ""}
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+            </div>
+        `;
     },
 
     initEventListeners() {
