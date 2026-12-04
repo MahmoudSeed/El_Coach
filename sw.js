@@ -3,11 +3,14 @@
  * استراتيجية Network-First لضمان وصول التحديثات فوراً مع دعم العمل بدون إنترنت
  */
 
-const CACHE_NAME = 'ironcoach-pro-v5.4';
+const CACHE_NAME = 'ironcoach-pro-v5.5';
 const CORE_ASSETS = [
     './',
     './index.html',
     './LOGO.png',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './icons/apple-touch-icon.png',
     './manifest.json',
     './css/luxury-theme.css',
     './css/components.css',
