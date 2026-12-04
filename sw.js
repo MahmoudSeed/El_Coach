@@ -3,7 +3,7 @@
  * استراتيجية Network-First لضمان وصول التحديثات فوراً مع دعم العمل بدون إنترنت
  */
 
-const CACHE_NAME = 'ironcoach-pro-v5.6';
+const CACHE_NAME = 'ironcoach-pro-v5.7';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -32,8 +32,16 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+        caches.open(CACHE_NAME)
+            .then((cache) => cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+            .then(() => self.skipWaiting())
     );
+});
+
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
 });
 
 self.addEventListener('activate', (event) => {
@@ -51,8 +59,15 @@ self.addEventListener('fetch', (event) => {
     const isSameOrigin = event.request.url.startsWith(self.location.origin);
 
     if (isSameOrigin) {
+        const isAppShellAsset =
+            event.request.mode === 'navigate' ||
+            ['document', 'script', 'style', 'manifest'].includes(event.request.destination);
+        const networkPromise = isAppShellAsset
+            ? fetch(event.request, { cache: 'no-cache' })
+            : fetch(event.request);
+
         event.respondWith(
-            fetch(event.request)
+            networkPromise
                 .then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const responseClone = networkResponse.clone();

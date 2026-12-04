@@ -1618,7 +1618,53 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+                let swRefreshing = false;
+                let hadController = Boolean(navigator.serviceWorker.controller);
+
+                const isBusyFormOrWorkout = () => {
+                    const gymOpen = document.getElementById('liveGymModal')?.classList.contains('active');
+                    const signupEl = document.getElementById('signupContainer');
+                    const signupOpen = Boolean(signupEl && !signupEl.classList.contains('hidden'));
+                    return Boolean(gymOpen || signupOpen);
+                };
+
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (!hadController) {
+                        hadController = true;
+                        return;
+                    }
+                    if (swRefreshing || isBusyFormOrWorkout()) return;
+                    swRefreshing = true;
+                    window.location.reload();
+                });
+
+                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                    .then((reg) => {
+                        const triggerUpdateCheck = () => {
+                            try { reg.update().catch(() => {}); } catch {}
+                        };
+                        triggerUpdateCheck();
+
+                        if (reg.waiting) {
+                            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                        }
+                        reg.addEventListener('updatefound', () => {
+                            const newWorker = reg.installing;
+                            if (!newWorker) return;
+                            newWorker.addEventListener('statechange', () => {
+                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                    newWorker.postMessage({ type: 'SKIP_WAITING' });
+                                }
+                            });
+                        });
+
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') triggerUpdateCheck();
+                        });
+                        window.addEventListener('focus', triggerUpdateCheck);
+                        setInterval(triggerUpdateCheck, 30 * 60 * 1000);
+                    })
+                    .catch(() => {});
             });
         }
     </script>
