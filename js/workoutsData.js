@@ -3,6 +3,34 @@
  * البرامج التدريبية الـ 6 مطابقة حرفياً لصور التصميم المعتمدة (التمارين بالإنجليزية + عدد الجولات والتكرارات)
  */
 
+function buildCardioDayTemplate(dayId, recommendedMinutes = 40, title = "CARDIO DAY — FLEXIBLE SPLIT", isHome = false) {
+    return {
+        dayId,
+        isCardioDay: true,
+        recommendedCardioMinutes: recommendedMinutes,
+        title,
+        titleAr: isHome
+            ? `يوم الكارديو المنزلي المرن (${recommendedMinutes} دقيقة)`
+            : `يوم الكارديو المرن (${recommendedMinutes} دقيقة — اختر جهازاً أو أكثر)`,
+        targetMuscles: isHome
+            ? `Home Cardio & Fat Burn • ${recommendedMinutes} Min Flexible`
+            : `Treadmill, Cycle & Elliptical • ${recommendedMinutes} Min Flexible Split`,
+        targetMusclesAr: isHome
+            ? `كارديو منزلي وحرق دهون • ${recommendedMinutes} دقيقة مرنة`
+            : `يمكنك اختيار أكثر من جهاز وتقسيم ${recommendedMinutes} دقيقة عليها أثناء التنفيذ`,
+        exercises: isHome
+            ? [
+                { exerciseId: "ex_hm_jacks", displayNameEn: "Home Jumping Jacks Cardio", sets: 4, reps: "60s", restSec: 30 },
+                { exerciseId: "ex_cs_walking", displayNameEn: "Brisk Home/Outdoor Walk", sets: 1, reps: `${recommendedMinutes} min`, restSec: 0 }
+            ]
+            : [
+                { exerciseId: "ex_cardio_treadmill", displayNameEn: "Treadmill (Walk / Incline)", sets: 1, reps: `${Math.round(recommendedMinutes / 2)} min`, restSec: 0 },
+                { exerciseId: "ex_cardio_cycle", displayNameEn: "Stationary Cycle", sets: 1, reps: `${Math.floor(recommendedMinutes / 2)} min`, restSec: 0 },
+                { exerciseId: "ex_cardio_elliptical", displayNameEn: "Elliptical Trainer", sets: 1, reps: "Optional Split", restSec: 0 }
+            ]
+    };
+}
+
 const workoutProgramsDatabase = [
     // ==========================================================
     // 1. Push / Pull / Legs — Cutting & Weight Loss (4 × 20)
@@ -55,7 +83,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_1", displayNameEn: "Squat", sets: 4, reps: "20", restSec: 60 },
                     { exerciseId: "ex_lg_11", displayNameEn: "Calf Raise", sets: 4, reps: "20", restSec: 60 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("ppl_cardio", 40, "CARDIO DAY (Days 4 & 8 — Flexible Burn)")
         ]
     },
 
@@ -110,7 +139,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_1", displayNameEn: "Squat", sets: 3, reps: "10", restSec: 60 },
                     { exerciseId: "ex_lg_11", displayNameEn: "Calf Raise", sets: 3, reps: "10", restSec: 60 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("ppl_bulk_cardio", 25, "CARDIO DAY (Recovery & Conditioning)")
         ]
     },
 
@@ -153,7 +183,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_11", pair: "C1", displayNameEn: "Standing Calf Machine", sets: 4, reps: "15", restSec: 30 },
                     { exerciseId: "ex_lg_12", pair: "C2", displayNameEn: "Seated Calf Machine", sets: 4, reps: "15", restSec: 30 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("ul_cardio", 60, "CARDIO DAY (Days 3 & 7 — 60 Min Flexible Split)")
         ]
     },
 
@@ -208,7 +239,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_10", displayNameEn: "Glute Kickback", sets: 4, reps: "20", restSec: 60 },
                     { exerciseId: "ex_lg_11", displayNameEn: "Calf Raise", sets: 4, reps: "20", restSec: 60 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("arn_cardio", 40, "CARDIO DAY (Days 4 & 8 — Flexible Cardio)")
         ]
     },
 
@@ -300,7 +332,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_3", displayNameEn: "Leg Press", sets: 4, reps: "20", restSec: 60 },
                     { exerciseId: "ex_lg_11", displayNameEn: "Calf Raise", sets: 4, reps: "20", restSec: 60 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("bro_cardio", 40, "CARDIO DAY (Days 4 & 8 — Flexible Cardio)")
         ]
     },
 
@@ -345,7 +378,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_9", displayNameEn: "Hip Thrust Machine", sets: 4, reps: "15", restSec: 60 },
                     { exerciseId: "ex_lg_11", displayNameEn: "Standing Calf Machine", sets: 4, reps: "15", restSec: 60 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("ap_cardio", 60, "CARDIO DAY (Days 3 & 7 — 60 Min Flexible Split)")
         ]
     },
 
@@ -426,7 +460,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_lg_10", displayNameEn: "Glute Kickback", sets: 4, reps: "20", restSec: 60 },
                     { exerciseId: "ex_lg_11", displayNameEn: "Calf Raise", sets: 4, reps: "20", restSec: 60 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("pplul_cardio", 40, "CARDIO DAY (Weekly Flexible Split)")
         ]
     },
 
@@ -492,7 +527,8 @@ const workoutProgramsDatabase = [
                     { exerciseId: "ex_hm_superman", displayNameEn: "Superman Back Extension", sets: 3, reps: "15", restSec: 45 },
                     { exerciseId: "ex_cs_walking", displayNameEn: "Brisk Home/Outdoor Walk", sets: 1, reps: "20 min", restSec: 0 }
                 ]
-            }
+            },
+            buildCardioDayTemplate("home_cardio", 30, "DAY 5 — HOME CARDIO & CONDITIONING", true)
         ]
     },
 

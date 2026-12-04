@@ -37,6 +37,8 @@ const IronLiveGym = {
 
         const user = IronAuth.getCurrentUser();
         const currentTraineeId = user && user.id ? user.id : null;
+        const isGymCardioDay = Boolean(day.isCardioDay) && programId !== "prog_home";
+        const recCardioMin = Math.max(0, parseInt(day.recommendedCardioMinutes) || 0);
 
         // التحقق مما إذا كان هناك تمرين نشط محفوظ لنفس اليوم ونفس المتدرب فقط
         try {
@@ -45,6 +47,13 @@ const IronLiveGym = {
                 const parsed = JSON.parse(savedRaw);
                 if (parsed.version === 2 && parsed.traineeId === currentTraineeId && parsed.workout && parsed.workout.programId === programId && parsed.workout.dayId === dayId) {
                     this.currentWorkout = parsed.workout;
+                    if (typeof this.currentWorkout.isCardioDay === "undefined") {
+                        this.currentWorkout.isCardioDay = Boolean(day.isCardioDay);
+                        this.currentWorkout.recommendedCardioMinutes = recCardioMin;
+                        this.currentWorkout.dayTitleAr = day.titleAr || day.title;
+                        this.currentWorkout.targetMusclesAr = day.targetMusclesAr || day.targetMuscles;
+                    }
+                    this.currentWorkout.cardio = this.normalizeCardioState(this.currentWorkout.cardio);
                     this.activeExerciseIndex = parsed.activeExerciseIndex || 0;
                     this.renderLiveGymModal();
                     return true;
@@ -58,8 +67,15 @@ const IronLiveGym = {
             programName: program.nameEn || program.nameAr,
             dayId,
             dayTitle: day.title,
+            dayTitleAr: day.titleAr || day.title,
+            isCardioDay: Boolean(day.isCardioDay),
+            recommendedCardioMinutes: recCardioMin,
             targetMuscles: day.targetMuscles,
+            targetMusclesAr: day.targetMusclesAr || day.targetMuscles,
             startedAt: new Date().toISOString(),
+            cardio: isGymCardioDay
+                ? this.createDefaultCardioState(["treadmill", "cycle"], recCardioMin || 40)
+                : this.createDefaultCardioState(["treadmill"], 0),
             exercises: day.exercises.map(item => {
                 const exDetails = getExerciseById(item.exerciseId);
                 const setsData = [];
@@ -224,7 +240,10 @@ const IronLiveGym = {
                 s.actualReps = "";
             });
         });
-        this.currentWorkout.cardio = this.createDefaultCardioState();
+        const isGymCardioDay = Boolean(this.currentWorkout.isCardioDay) && this.currentWorkout.programId !== "prog_home";
+        this.currentWorkout.cardio = isGymCardioDay
+            ? this.createDefaultCardioState(["treadmill", "cycle"], this.currentWorkout.recommendedCardioMinutes || 40)
+            : this.createDefaultCardioState(["treadmill"], 0);
         this.stopCardioStopwatch(false);
         this.stopRestTimer();
         this.saveDraftSession();
@@ -283,34 +302,157 @@ const IronLiveGym = {
     },
 
     // =========================================================================
-    // إدارة الكارديو داخل التمرين اليومي + التوقيت والمقارنة باليوم السابق
+    // إدارة الكارديو المرن متعدد الأجهزة + تقسيم التوقيت + المقارنة باليوم السابق
     // =========================================================================
     cardioTimerInterval: null,
+    cardioIntervals: { live: null, standalone: null },
 
-    createDefaultCardioState(machineKey = "treadmill") {
-        const catalog = typeof CARDIO_MACHINES_CATALOG !== "undefined" ? CARDIO_MACHINES_CATALOG : [];
-        const meta = catalog.find(m => m.key === machineKey) || catalog[0] || { key: "treadmill", exerciseId: "ex_cardio_treadmill" };
-        return {
-            machineKey: meta.key,
-            exerciseId: meta.exerciseId,
-            minutes: 0,
-            speedOrNote: "",
+    getCardioMachineCatalog() {
+        return typeof CARDIO_MACHINES_CATALOG !== "undefined" ? CARDIO_MACHINES_CATALOG : [];
+    },
+
+    createDefaultCardioState(initialMachines = ["treadmill"], splitTotalMinutes = 0) {
+        const catalog = this.getCardioMachineCatalog();
+        const wanted = new Set(Array.isArray(initialMachines) ? initialMachines : [initialMachines]);
+        let selectedKeys = catalog.filter(m => wanted.has(m.key)).map(m => m.key);
+        if (selectedKeys.length === 0 && catalog[0]) selectedKeys = [catalog[0].key];
+        const machines = {};
+        catalog.forEach(m => {
+            machines[m.key] = {
+                selected: selectedKeys.includes(m.key),
+                minutes: 0,
+                note: ""
+            };
+        });
+        const state = {
+            machines,
+            primaryMachineKey: selectedKeys[0] || "treadmill",
+            stopwatchTargetKey: selectedKeys[0] || "treadmill",
             stopwatchRunning: false,
             stopwatchStartedMs: null,
             stopwatchAccumulatedSec: 0
         };
+        if (splitTotalMinutes > 0) {
+            this.applySplitToCardioState(state, splitTotalMinutes);
+        }
+        return state;
+    },
+
+    normalizeCardioState(raw) {
+        const catalog = this.getCardioMachineCatalog();
+        if (!raw || typeof raw !== "object") {
+            return this.createDefaultCardioState(["treadmill"], 0);
+        }
+        const machines = {};
+        if (!raw.machines || typeof raw.machines !== "object") {
+            // ترقية مسودة الكارديو القديمة (جهاز واحد) بسلاسة إلى البنية المرنة متعددة الأجهزة
+            const legacyKey = raw.machineKey || "treadmill";
+            const legacyMin = Math.max(0, Math.min(240, parseInt(raw.minutes) || 0));
+            const legacyNote = String(raw.speedOrNote || "").slice(0, 120);
+            catalog.forEach(m => {
+                const isLegacy = m.key === legacyKey;
+                machines[m.key] = {
+                    selected: isLegacy,
+                    minutes: isLegacy ? legacyMin : 0,
+                    note: isLegacy ? legacyNote : ""
+                };
+            });
+            const fallbackKey = catalog.some(m => m.key === legacyKey) ? legacyKey : (catalog[0]?.key || "treadmill");
+            if (machines[fallbackKey]) machines[fallbackKey].selected = true;
+            return {
+                machines,
+                primaryMachineKey: fallbackKey,
+                stopwatchTargetKey: fallbackKey,
+                stopwatchRunning: Boolean(raw.stopwatchRunning),
+                stopwatchStartedMs: raw.stopwatchStartedMs || null,
+                stopwatchAccumulatedSec: Math.max(0, Number(raw.stopwatchAccumulatedSec) || 0)
+            };
+        }
+
+        catalog.forEach(m => {
+            const existing = raw.machines[m.key];
+            machines[m.key] = {
+                selected: Boolean(existing?.selected),
+                minutes: Math.max(0, Math.min(240, parseInt(existing?.minutes) || 0)),
+                note: String(existing?.note || "").slice(0, 120)
+            };
+        });
+        let selectedKeys = catalog.filter(m => machines[m.key]?.selected).map(m => m.key);
+        if (selectedKeys.length === 0) {
+            const firstKey = catalog[0]?.key || "treadmill";
+            if (!machines[firstKey]) machines[firstKey] = { selected: true, minutes: 0, note: "" };
+            machines[firstKey].selected = true;
+            selectedKeys = [firstKey];
+        }
+        const primaryKey = selectedKeys.includes(raw.primaryMachineKey) ? raw.primaryMachineKey : selectedKeys[0];
+        const targetKey = selectedKeys.includes(raw.stopwatchTargetKey) ? raw.stopwatchTargetKey : primaryKey;
+        return {
+            machines,
+            primaryMachineKey: primaryKey,
+            stopwatchTargetKey: targetKey,
+            stopwatchRunning: Boolean(raw.stopwatchRunning),
+            stopwatchStartedMs: raw.stopwatchStartedMs || null,
+            stopwatchAccumulatedSec: Math.max(0, Number(raw.stopwatchAccumulatedSec) || 0)
+        };
+    },
+
+    getCardioSelectedKeys(cardioState) {
+        const catalog = this.getCardioMachineCatalog();
+        const machines = cardioState?.machines || {};
+        return catalog.filter(m => machines[m.key]?.selected).map(m => m.key);
+    },
+
+    getCardioTotalMinutes(cardioState) {
+        const machines = cardioState?.machines || {};
+        return this.getCardioSelectedKeys(cardioState).reduce((sum, key) => {
+            return sum + Math.max(0, parseInt(machines[key]?.minutes) || 0);
+        }, 0);
+    },
+
+    applySplitToCardioState(cardioState, totalMinutes) {
+        if (!cardioState) return cardioState;
+        const total = Math.max(0, Math.min(240, parseInt(totalMinutes) || 0));
+        const keys = this.getCardioSelectedKeys(cardioState);
+        if (keys.length === 0) return cardioState;
+        const base = Math.floor(total / keys.length);
+        let rem = total % keys.length;
+        this.getCardioMachineCatalog().forEach(m => {
+            if (!cardioState.machines[m.key]) {
+                cardioState.machines[m.key] = { selected: false, minutes: 0, note: "" };
+            }
+            if (keys.includes(m.key)) {
+                const extra = rem > 0 ? 1 : 0;
+                if (rem > 0) rem--;
+                cardioState.machines[m.key].minutes = base + extra;
+            } else {
+                cardioState.machines[m.key].minutes = 0;
+            }
+        });
+        return cardioState;
     },
 
     ensureCardioState() {
-        if (!this.currentWorkout) return this.createDefaultCardioState();
-        if (!this.currentWorkout.cardio || typeof this.currentWorkout.cardio !== "object") {
-            this.currentWorkout.cardio = this.createDefaultCardioState();
-        }
+        if (!this.currentWorkout) return this.createDefaultCardioState(["treadmill"], 0);
+        this.currentWorkout.cardio = this.normalizeCardioState(this.currentWorkout.cardio);
         return this.currentWorkout.cardio;
     },
 
-    getCardioMachineCatalog() {
-        return typeof CARDIO_MACHINES_CATALOG !== "undefined" ? CARDIO_MACHINES_CATALOG : [];
+    getScopedCardioState(scope = "live") {
+        if (scope === "standalone" && typeof IronApp !== "undefined") {
+            IronApp.standaloneCardioState = this.normalizeCardioState(IronApp.standaloneCardioState);
+            return IronApp.standaloneCardioState;
+        }
+        return this.ensureCardioState();
+    },
+
+    persistScopedCardio(scope = "live") {
+        if (scope === "live") {
+            this.saveDraftSession();
+        }
+    },
+
+    getCardioPrefix(scope = "live") {
+        return scope === "standalone" ? "standaloneCardio" : "liveGymCardio";
     },
 
     getCardioStopwatchTotalSec(cardio) {
@@ -329,61 +471,138 @@ const IronLiveGym = {
         return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     },
 
+    toggleCardioMachine(machineKey, scope = "live") {
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const state = this.getScopedCardioState(scope);
+        const slot = state.machines[machineKey];
+        if (!slot) return;
+        const selectedKeys = this.getCardioSelectedKeys(state);
+
+        if (slot.selected) {
+            if (selectedKeys.length <= 1) {
+                showToast(isEn ? "Keep at least one cardio machine selected" : "اختر جهاز كارديو واحداً على الأقل", "info");
+                return;
+            }
+            slot.selected = false;
+            slot.minutes = 0;
+            const remaining = this.getCardioSelectedKeys(state);
+            if (!remaining.includes(state.primaryMachineKey)) state.primaryMachineKey = remaining[0];
+            if (!remaining.includes(state.stopwatchTargetKey)) state.stopwatchTargetKey = remaining[0];
+        } else {
+            slot.selected = true;
+            state.primaryMachineKey = machineKey;
+        }
+
+        this.persistScopedCardio(scope);
+        this.refreshCardioUi(scope, true);
+    },
+
+    splitCardioMinutesEqual(totalVal, scope = "live") {
+        const state = this.getScopedCardioState(scope);
+        const targetTotal = totalVal !== undefined && totalVal !== null && totalVal !== ""
+            ? Math.max(0, Math.min(240, parseInt(totalVal) || 0))
+            : this.getCardioTotalMinutes(state);
+        this.applySplitToCardioState(state, targetTotal);
+        this.persistScopedCardio(scope);
+        this.refreshCardioUi(scope, true);
+    },
+
+    splitCardioFromCustomInput(scope = "live") {
+        const prefix = this.getCardioPrefix(scope);
+        const el = document.getElementById(`${prefix}CustomSplitInput`);
+        const val = el ? (parseInt(el.value) || 0) : 0;
+        this.splitCardioMinutesEqual(val, scope);
+    },
+
+    setCardioMachineMinutes(machineKey, minutesVal, scope = "live", fullRerender = false) {
+        const state = this.getScopedCardioState(scope);
+        if (!state.machines[machineKey]) return;
+        state.machines[machineKey].selected = true;
+        state.machines[machineKey].minutes = Math.max(0, Math.min(240, parseInt(minutesVal) || 0));
+        this.persistScopedCardio(scope);
+        this.refreshCardioUi(scope, fullRerender);
+    },
+
+    adjustCardioMachineMinutes(machineKey, delta, scope = "live") {
+        const state = this.getScopedCardioState(scope);
+        const cur = parseInt(state.machines[machineKey]?.minutes) || 0;
+        this.setCardioMachineMinutes(machineKey, cur + delta, scope, true);
+    },
+
+    setCardioMachineNote(machineKey, noteVal, scope = "live") {
+        const state = this.getScopedCardioState(scope);
+        if (!state.machines[machineKey]) return;
+        state.machines[machineKey].note = String(noteVal || "").slice(0, 120);
+        this.persistScopedCardio(scope);
+    },
+
+    setCardioStopwatchTarget(machineKey, scope = "live") {
+        const state = this.getScopedCardioState(scope);
+        if (state.machines[machineKey]?.selected) {
+            state.stopwatchTargetKey = machineKey;
+        }
+        this.persistScopedCardio(scope);
+        this.refreshCardioUi(scope, true);
+    },
+
+    // واجهات مختصرة متوافقة مع التوقيع القديم
     selectCardioMachine(machineKey) {
-        const cardio = this.ensureCardioState();
-        const catalog = this.getCardioMachineCatalog();
-        const meta = catalog.find(m => m.key === machineKey) || catalog[0];
-        if (!meta) return;
-        cardio.machineKey = meta.key;
-        cardio.exerciseId = meta.exerciseId;
-        this.saveDraftSession();
-        this.refreshCardioSectionDom();
+        this.toggleCardioMachine(machineKey, "live");
     },
 
     setCardioMinutes(minutesVal) {
-        const cardio = this.ensureCardioState();
-        cardio.minutes = Math.max(0, Math.min(240, parseInt(minutesVal) || 0));
-        this.saveDraftSession();
-        this.refreshCardioSectionDom();
+        const state = this.ensureCardioState();
+        const key = state.stopwatchTargetKey || this.getCardioSelectedKeys(state)[0] || "treadmill";
+        this.setCardioMachineMinutes(key, minutesVal, "live", false);
     },
 
     adjustCardioMinutes(delta) {
-        const cardio = this.ensureCardioState();
-        cardio.minutes = Math.max(0, Math.min(240, (parseInt(cardio.minutes) || 0) + delta));
-        this.saveDraftSession();
-        this.refreshCardioSectionDom();
+        const state = this.ensureCardioState();
+        const key = state.stopwatchTargetKey || this.getCardioSelectedKeys(state)[0] || "treadmill";
+        this.adjustCardioMachineMinutes(key, delta, "live");
     },
 
     setCardioNote(noteVal) {
-        const cardio = this.ensureCardioState();
-        cardio.speedOrNote = String(noteVal || "").slice(0, 120);
-        this.saveDraftSession();
+        const state = this.ensureCardioState();
+        const key = state.stopwatchTargetKey || this.getCardioSelectedKeys(state)[0] || "treadmill";
+        this.setCardioMachineNote(key, noteVal, "live");
     },
 
-    toggleCardioStopwatch() {
-        const cardio = this.ensureCardioState();
+    toggleCardioStopwatchScoped(scope = "live") {
+        const cardio = this.getScopedCardioState(scope);
         if (cardio.stopwatchRunning) {
             cardio.stopwatchAccumulatedSec = this.getCardioStopwatchTotalSec(cardio);
             cardio.stopwatchRunning = false;
             cardio.stopwatchStartedMs = null;
             if (cardio.stopwatchAccumulatedSec >= 30) {
-                cardio.minutes = Math.max(cardio.minutes || 0, Math.max(1, Math.round(cardio.stopwatchAccumulatedSec / 60)));
+                const targetKey = cardio.stopwatchTargetKey || this.getCardioSelectedKeys(cardio)[0];
+                const slot = cardio.machines[targetKey];
+                if (slot) {
+                    slot.minutes = Math.max(slot.minutes || 0, Math.max(1, Math.round(cardio.stopwatchAccumulatedSec / 60)));
+                }
             }
-            clearInterval(this.cardioTimerInterval);
-            this.cardioTimerInterval = null;
+            clearInterval(this.cardioIntervals[scope]);
+            this.cardioIntervals[scope] = null;
+            if (scope === "live") this.cardioTimerInterval = null;
         } else {
             cardio.stopwatchRunning = true;
             cardio.stopwatchStartedMs = Date.now();
-            this.startCardioTicker();
+            this.startCardioTickerScoped(scope);
         }
-        this.saveDraftSession();
-        this.refreshCardioSectionDom();
+        this.persistScopedCardio(scope);
+        this.refreshCardioUi(scope, true);
     },
 
-    stopCardioStopwatch(resetTimer = true) {
-        clearInterval(this.cardioTimerInterval);
-        this.cardioTimerInterval = null;
-        const cardio = this.currentWorkout?.cardio;
+    stopCardioStopwatchScoped(resetTimer = true, scope = "live") {
+        clearInterval(this.cardioIntervals[scope]);
+        this.cardioIntervals[scope] = null;
+        if (scope === "live") {
+            clearInterval(this.cardioTimerInterval);
+            this.cardioTimerInterval = null;
+        }
+        const cardio = scope === "standalone"
+            ? (typeof IronApp !== "undefined" ? IronApp.standaloneCardioState : null)
+            : this.currentWorkout?.cardio;
         if (!cardio) return;
         if (cardio.stopwatchRunning) {
             cardio.stopwatchAccumulatedSec = this.getCardioStopwatchTotalSec(cardio);
@@ -393,31 +612,55 @@ const IronLiveGym = {
         if (resetTimer) {
             cardio.stopwatchAccumulatedSec = 0;
         }
-        this.saveDraftSession();
-        this.refreshCardioSectionDom();
+        this.persistScopedCardio(scope);
+        if (resetTimer) {
+            this.refreshCardioUi(scope, true);
+        }
     },
 
-    startCardioTicker() {
-        clearInterval(this.cardioTimerInterval);
-        this.cardioTimerInterval = setInterval(() => {
-            const cardio = this.currentWorkout?.cardio;
+    startCardioTickerScoped(scope = "live") {
+        clearInterval(this.cardioIntervals[scope]);
+        const prefix = this.getCardioPrefix(scope);
+        this.cardioIntervals[scope] = setInterval(() => {
+            const cardio = scope === "standalone"
+                ? (typeof IronApp !== "undefined" ? IronApp.standaloneCardioState : null)
+                : this.currentWorkout?.cardio;
             if (!cardio || !cardio.stopwatchRunning) {
-                clearInterval(this.cardioTimerInterval);
-                this.cardioTimerInterval = null;
+                clearInterval(this.cardioIntervals[scope]);
+                this.cardioIntervals[scope] = null;
+                if (scope === "live") this.cardioTimerInterval = null;
                 return;
             }
             const totalSec = this.getCardioStopwatchTotalSec(cardio);
-            const clockEl = document.getElementById("liveGymCardioStopwatchText");
+            const clockEl = document.getElementById(`${prefix}StopwatchText`);
             if (clockEl) clockEl.innerText = this.formatDurationClock(totalSec);
+
+            const targetKey = cardio.stopwatchTargetKey || this.getCardioSelectedKeys(cardio)[0];
+            const slot = cardio.machines?.[targetKey];
             const elapsedMin = Math.floor(totalSec / 60);
-            if (elapsedMin > (parseInt(cardio.minutes) || 0)) {
-                cardio.minutes = elapsedMin;
-                this.saveDraftSession();
-                const minInput = document.getElementById("liveGymCardioMinutesInput");
+            if (slot && elapsedMin > (parseInt(slot.minutes) || 0)) {
+                slot.minutes = elapsedMin;
+                this.persistScopedCardio(scope);
+                const minInput = document.getElementById(`${prefix}MinInput_${targetKey}`);
                 if (minInput && document.activeElement !== minInput) minInput.value = String(elapsedMin);
-                this.refreshCardioComparisonDom();
+                this.refreshCardioUi(scope, false);
             }
         }, 1000);
+        if (scope === "live") {
+            this.cardioTimerInterval = this.cardioIntervals.live;
+        }
+    },
+
+    toggleCardioStopwatch() {
+        this.toggleCardioStopwatchScoped("live");
+    },
+
+    stopCardioStopwatch(resetTimer = true) {
+        this.stopCardioStopwatchScoped(resetTimer, "live");
+    },
+
+    startCardioTicker() {
+        this.startCardioTickerScoped("live");
     },
 
     getTraineeCardioTimeline(traineeId, limit = 14) {
@@ -443,23 +686,42 @@ const IronLiveGym = {
             const list = Array.isArray(log.completedExercises) ? log.completedExercises : [];
             const cardioItems = list.filter(ex => ex && (ex.isCardio || String(ex.exerciseId || "").startsWith("ex_cardio_")));
             if (cardioItems.length > 0) {
-                const totalMin = cardioItems.reduce((sum, item) => sum + (parseInt(item.durationMinutes || item.maxWeightKg) || 0), 0);
-                const first = cardioItems[0];
-                const machineKey = first.machineKey
-                    || (first.exerciseId === "ex_cardio_cycle" ? "cycle" : first.exerciseId === "ex_cardio_elliptical" ? "elliptical" : "treadmill");
-                const meta = catalog.find(m => m.key === machineKey) || catalog[0];
-                if (totalMin > 0) {
+                const breakdown = cardioItems.map(item => {
+                    const mKey = item.machineKey
+                        || (item.exerciseId === "ex_cardio_cycle" ? "cycle" : item.exerciseId === "ex_cardio_elliptical" ? "elliptical" : "treadmill");
+                    const meta = catalog.find(m => m.key === mKey) || catalog[0] || {
+                        key: "treadmill", exerciseId: "ex_cardio_treadmill", nameAr: "كارديو", nameEn: "Cardio", icon: "🏃"
+                    };
+                    const mins = parseInt(item.durationMinutes || item.maxWeightKg) || 0;
+                    return {
+                        machineKey: mKey,
+                        exerciseId: item.exerciseId || meta.exerciseId,
+                        nameAr: meta.nameAr,
+                        nameEn: meta.nameEn,
+                        icon: meta.icon,
+                        minutes: mins,
+                        speedOrNote: item.speedOrNote || ""
+                    };
+                }).filter(b => b.minutes > 0);
+
+                const totalMin = breakdown.reduce((sum, b) => sum + b.minutes, 0);
+                if (totalMin > 0 && breakdown.length > 0) {
+                    const first = breakdown[0];
+                    const multi = breakdown.length > 1;
                     entries.push({
                         logId: log.id,
                         date: log.date,
                         dayKey: String(log.date || "").slice(0, 10),
-                        machineKey,
-                        exerciseId: first.exerciseId || meta?.exerciseId || "ex_cardio_treadmill",
-                        machineNameAr: meta?.nameAr || "كارديو",
-                        machineNameEn: meta?.nameEn || "Cardio",
-                        icon: meta?.icon || "🏃",
+                        machineKey: first.machineKey,
+                        exerciseId: first.exerciseId,
+                        machineNameAr: multi ? breakdown.map(b => b.nameAr).join(" + ") : first.nameAr,
+                        machineNameEn: multi ? breakdown.map(b => b.nameEn).join(" + ") : first.nameEn,
+                        machineSummaryAr: breakdown.map(b => `${b.icon} ${b.nameAr} (${b.minutes}د)`).join(" + "),
+                        machineSummaryEn: breakdown.map(b => `${b.icon} ${b.nameEn} (${b.minutes}m)`).join(" + "),
+                        machines: breakdown,
+                        icon: multi ? breakdown.map(b => b.icon).join("") : first.icon,
                         durationMinutes: totalMin,
-                        speedOrNote: first.speedOrNote || ""
+                        speedOrNote: breakdown.map(b => b.speedOrNote).filter(Boolean).join(" • ")
                     });
                 }
             }
@@ -485,7 +747,6 @@ const IronLiveGym = {
         const curMin = Math.max(0, parseInt(currentMinutes) || 0);
         const todayStr = new Date().toISOString().slice(0, 10);
 
-        // نبحث عن آخر سجل كارديو من يوم سابق أو آخر جلسة مسجلة للمقارنة العادلة
         const priorDayEntry = timeline.find(e => e.dayKey !== todayStr) || timeline[0] || null;
         const sameMachinePrev = timeline.find(e => e.machineKey === machineKey && e.dayKey !== todayStr)
             || timeline.find(e => e.machineKey === machineKey)
@@ -519,8 +780,8 @@ const IronLiveGym = {
         const unit = isEn ? "min" : "دقيقة";
         if (comp.trend === "first") {
             return curMin > 0
-                ? `<span class="text-cyan-300 font-black">🆕 ${isEn ? `First cardio baseline logged: ${curMin} ${unit}` : `أول تسجيل كارديو (خط البداية: ${curMin} ${unit})`}</span>`
-                : `<span class="text-gray-400 font-bold">${isEn ? "Enter or time your cardio minutes to set today's baseline." : "سجل دقائق الكارديو أو شغّل المؤقت لبدء تقييم تطورك اليومي."}</span>`;
+                ? `<span class="text-sky-300 font-black">🆕 ${isEn ? `First cardio baseline logged: ${curMin} ${unit}` : `أول تسجيل كارديو (خط البداية: ${curMin} ${unit})`}</span>`
+                : `<span class="text-gray-400 font-bold">${isEn ? "Select 1+ machines and split or enter minutes to set today's baseline." : "اختر جهازاً أو أكثر وقسّم الدقائق أو شغّل المؤقت لبدء تقييم تطورك اليومي."}</span>`;
         }
         if (curMin === 0) {
             return `<span class="text-sky-300 font-bold">${isEn ? `Previous session: ${comp.previousMinutes} ${unit} — Beat it today!` : `اليوم السابق: ${comp.previousMinutes} ${unit} — حاول الوصول إليها أو تجاوزها اليوم!`}</span>`;
@@ -534,21 +795,42 @@ const IronLiveGym = {
         return `<span class="text-amber-300 font-black">📉 ${isEn ? `${Math.abs(comp.deltaMinutes)} ${unit} less than previous day (${comp.previousMinutes} → ${curMin} ${unit})` : `أقل بـ ${Math.abs(comp.deltaMinutes)} ${unit} عن اليوم السابق (${comp.previousMinutes} ← ${curMin} ${unit})`}</span>`;
     },
 
-    buildCardioExerciseEntry(cardioState) {
+    buildCardioEntries(cardioState) {
+        const state = this.normalizeCardioState(cardioState);
         const catalog = this.getCardioMachineCatalog();
-        const meta = catalog.find(m => m.key === cardioState?.machineKey) || catalog[0] || {
-            key: "treadmill",
-            exerciseId: "ex_cardio_treadmill",
-            nameEn: "Treadmill",
-            nameAr: "السير الكهربائي"
-        };
-        const mins = Math.max(1, parseInt(cardioState?.minutes) || 0);
+        const entries = [];
+        catalog.forEach(meta => {
+            const slot = state.machines[meta.key];
+            const mins = slot && slot.selected ? Math.max(0, parseInt(slot.minutes) || 0) : 0;
+            if (mins > 0) {
+                entries.push({
+                    exerciseId: meta.exerciseId,
+                    name: `Cardio: ${meta.nameEn}`,
+                    isCardio: true,
+                    machineKey: meta.key,
+                    durationMinutes: mins,
+                    speedOrNote: String(slot.note || "").trim(),
+                    completedSets: 1,
+                    totalSets: 1,
+                    isFull: true,
+                    maxWeightKg: 0
+                });
+            }
+        });
+        return entries;
+    },
+
+    buildCardioExerciseEntry(cardioState) {
+        const entries = this.buildCardioEntries(cardioState);
+        if (entries.length > 0) return entries[0];
+        const catalog = this.getCardioMachineCatalog();
+        const meta = catalog[0] || { key: "treadmill", exerciseId: "ex_cardio_treadmill", nameEn: "Treadmill" };
         return {
             exerciseId: meta.exerciseId,
             name: `Cardio: ${meta.nameEn}`,
             isCardio: true,
             machineKey: meta.key,
-            durationMinutes: mins,
+            durationMinutes: Math.max(1, parseInt(cardioState?.minutes) || 0),
             speedOrNote: String(cardioState?.speedOrNote || "").trim(),
             completedSets: 1,
             totalSets: 1,
@@ -557,25 +839,42 @@ const IronLiveGym = {
         };
     },
 
-    async logStandaloneCardio(machineKey, minutesVal, speedOrNote = "") {
-        const mins = Math.max(0, Math.min(240, parseInt(minutesVal) || 0));
+    async logStandaloneCardio(cardioInput, legacyMinutesVal, legacyNote = "") {
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
-        if (mins <= 0) {
-            showToast(isEn ? "Please enter cardio duration in minutes (at least 1 min)" : "يرجى إدخال مدة الكارديو بالدقائق (دقيقة واحدة على الأقل)", "error");
+        let state;
+        if (cardioInput && typeof cardioInput === "object") {
+            state = this.normalizeCardioState(cardioInput);
+        } else {
+            const mKey = typeof cardioInput === "string" ? cardioInput : "treadmill";
+            state = this.createDefaultCardioState([mKey], Math.max(0, Math.min(240, parseInt(legacyMinutesVal) || 0)));
+            if (state.machines[mKey]) state.machines[mKey].note = String(legacyNote || "").slice(0, 120);
+        }
+
+        const cardioEntries = this.buildCardioEntries(state);
+        const totalMin = cardioEntries.reduce((sum, e) => sum + e.durationMinutes, 0);
+        if (cardioEntries.length === 0 || totalMin <= 0) {
+            showToast(isEn ? "Please enter cardio duration (at least 1 min) on one or more machines" : "يرجى إدخال مدة الكارديو (دقيقة واحدة على الأقل) لجهاز واحد أو أكثر", "error");
             return false;
         }
+
         const user = typeof IronAuth !== "undefined" ? IronAuth.getCurrentUser() : null;
         const traineeId = user?.id || null;
         if (!traineeId) return false;
 
         const catalog = this.getCardioMachineCatalog();
-        const meta = catalog.find(m => m.key === machineKey) || catalog[0];
-        const comp = this.getCardioComparison(traineeId, meta.key, mins);
-        const cardioItem = this.buildCardioExerciseEntry({
-            machineKey: meta.key,
-            minutes: mins,
-            speedOrNote
-        });
+        const comp = this.getCardioComparison(traineeId, cardioEntries[0].machineKey, totalMin);
+        const summaryEn = cardioEntries.map(e => {
+            const meta = catalog.find(m => m.key === e.machineKey);
+            return `${meta?.nameEn || e.name} (${e.durationMinutes}m)`;
+        }).join(" + ");
+        const summaryAr = cardioEntries.map(e => {
+            const meta = catalog.find(m => m.key === e.machineKey);
+            return `${meta?.nameAr || e.name} (${e.durationMinutes}د)`;
+        }).join(" + ");
+
+        const dayTitle = cardioEntries.length === 1
+            ? `CARDIO — ${(catalog.find(m => m.key === cardioEntries[0].machineKey)?.nameEn || "CARDIO").toUpperCase()} (${totalMin} MIN)`
+            : `CARDIO SPLIT (${totalMin} MIN) — ${summaryEn.toUpperCase()}`;
 
         const entry = {
             id: "log_" + Date.now(),
@@ -583,11 +882,11 @@ const IronLiveGym = {
             date: new Date().toISOString(),
             programId: "cardio_daily",
             programName: isEn ? "Daily Cardio & Timing Evaluation" : "الكارديو والتقييم اليومي",
-            dayTitle: `CARDIO — ${meta.nameEn.toUpperCase()} (${mins} MIN)`,
-            completedSets: 1,
-            totalSets: 1,
+            dayTitle,
+            completedSets: cardioEntries.length,
+            totalSets: cardioEntries.length,
             totalVolumeKg: 0,
-            completedExercises: [cardioItem]
+            completedExercises: cardioEntries
         };
 
         if (typeof IronSupabase !== "undefined" && IronSupabase.isAvailable()) {
@@ -596,13 +895,14 @@ const IronLiveGym = {
             IronSupabase.cache.workoutLogs.unshift(entry);
         }
 
+        const displaySummary = isEn ? summaryEn : summaryAr;
         const evalMsg = comp.trend === "first"
-            ? (isEn ? `Saved ${meta.nameEn} (${mins} min) — Baseline set! 🏃` : `تم حفظ ${meta.nameAr} (${mins} دقيقة) — خط البداية مسجل! 🏃`)
+            ? (isEn ? `Saved ${displaySummary} (${totalMin} min) — Baseline set! 🏃` : `تم حفظ ${displaySummary} — خط البداية مسجل! 🏃`)
             : comp.deltaMinutes > 0
-            ? (isEn ? `Saved ${meta.nameEn} (${mins} min) • +${comp.deltaMinutes} min 📈 vs previous day!` : `عاش! ${meta.nameAr} (${mins} دقيقة) • تحسن +${comp.deltaMinutes} د 📈 عن اليوم السابق!`)
+            ? (isEn ? `Saved ${displaySummary} • +${comp.deltaMinutes} min 📈 vs previous day!` : `عاش! ${displaySummary} • تحسن +${comp.deltaMinutes} د 📈 عن اليوم السابق!`)
             : comp.deltaMinutes === 0
-            ? (isEn ? `Saved ${meta.nameEn} (${mins} min) • Matched yesterday 🎯` : `تم حفظ ${meta.nameAr} (${mins} دقيقة) • نفس أداء اليوم السابق 🎯`)
-            : (isEn ? `Saved ${meta.nameEn} (${mins} min) • ${Math.abs(comp.deltaMinutes)} min less than previous day` : `تم حفظ ${meta.nameAr} (${mins} دقيقة) • أقل بـ ${Math.abs(comp.deltaMinutes)} د عن السابق`);
+            ? (isEn ? `Saved ${displaySummary} • Matched yesterday 🎯` : `تم حفظ ${displaySummary} • نفس أداء اليوم السابق 🎯`)
+            : (isEn ? `Saved ${displaySummary} • ${Math.abs(comp.deltaMinutes)} min less than previous day` : `تم حفظ ${displaySummary} • أقل بـ ${Math.abs(comp.deltaMinutes)} د عن السابق`);
 
         showToast(evalMsg, "success");
         if (typeof IronApp !== "undefined") {
@@ -613,14 +913,53 @@ const IronLiveGym = {
         return true;
     },
 
-    refreshCardioComparisonDom() {
-        const compEl = document.getElementById("liveGymCardioComparisonBox");
-        if (!compEl || !this.currentWorkout) return;
-        const user = typeof IronAuth !== "undefined" ? IronAuth.getCurrentUser() : null;
+    refreshCardioUi(scope = "live", fullRerender = true) {
+        if (fullRerender) {
+            if (scope === "standalone") {
+                if (typeof IronApp !== "undefined" && IronApp.renderCardioEvaluationView) {
+                    IronApp.renderCardioEvaluationView();
+                }
+            } else {
+                this.refreshCardioSectionDom();
+            }
+            return;
+        }
+
+        const state = this.getScopedCardioState(scope);
+        const prefix = this.getCardioPrefix(scope);
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
-        const cardio = this.ensureCardioState();
-        const comp = this.getCardioComparison(user?.id, cardio.machineKey, cardio.minutes);
-        compEl.innerHTML = this.formatCardioComparisonHtml(comp, cardio.minutes, isEn);
+        const selectedKeys = this.getCardioSelectedKeys(state);
+        const totalMin = this.getCardioTotalMinutes(state);
+
+        const totalBadge = document.getElementById(`${prefix}TotalBadgeText`);
+        if (totalBadge) {
+            totalBadge.innerText = isEn
+                ? `Total: ${totalMin} min • ${selectedKeys.length} ${selectedKeys.length === 1 ? "Machine" : "Machines"}`
+                : `الإجمالي: ${totalMin} د • ${selectedKeys.length} ${selectedKeys.length === 1 ? "جهاز" : "أجهزة"}`;
+        }
+
+        const customSplitEl = document.getElementById(`${prefix}CustomSplitInput`);
+        if (customSplitEl && document.activeElement !== customSplitEl) {
+            customSplitEl.value = String(totalMin);
+        }
+
+        const jumpBadge = document.getElementById("liveGymCardioJumpBadge");
+        if (jumpBadge && scope === "live") {
+            jumpBadge.innerText = isEn
+                ? `🏃 Cardio (${totalMin}m)`
+                : `🏃 كارديو (${totalMin}د)`;
+        }
+
+        const compEl = document.getElementById(`${prefix}ComparisonBox`);
+        if (compEl) {
+            const user = typeof IronAuth !== "undefined" ? IronAuth.getCurrentUser() : null;
+            const comp = this.getCardioComparison(user?.id, selectedKeys[0] || "treadmill", totalMin);
+            compEl.innerHTML = this.formatCardioComparisonHtml(comp, totalMin, isEn);
+        }
+    },
+
+    refreshCardioComparisonDom() {
+        this.refreshCardioUi("live", false);
     },
 
     refreshCardioSectionDom() {
@@ -628,103 +967,276 @@ const IronLiveGym = {
         if (slot) {
             slot.innerHTML = this.renderCardioSectionHtml();
         }
+        const jumpBadge = document.getElementById("liveGymCardioJumpBadge");
+        if (jumpBadge && this.currentWorkout) {
+            const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+            const totalMin = this.getCardioTotalMinutes(this.ensureCardioState());
+            jumpBadge.innerText = isEn ? `🏃 Cardio (${totalMin}m)` : `🏃 كارديو (${totalMin}د)`;
+        }
     },
 
-    renderCardioSectionHtml() {
-        const cardio = this.ensureCardioState();
+    renderMultiMachineCardioHtml(cardioState, options = {}) {
+        const scope = options.scope === "standalone" ? "standalone" : "live";
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
         const catalog = this.getCardioMachineCatalog();
-        const selectedMeta = catalog.find(m => m.key === cardio.machineKey) || catalog[0] || {};
-        const selectedEx = typeof getExerciseById === "function" ? getExerciseById(selectedMeta.exerciseId) : null;
+        const state = this.normalizeCardioState(cardioState);
+        const prefix = this.getCardioPrefix(scope);
+        const selectedKeys = this.getCardioSelectedKeys(state);
+        const totalMin = this.getCardioTotalMinutes(state);
+        const recMin = Math.max(0, parseInt(options.recommendedMinutes) || 0);
+        const isCardioDay = Boolean(options.isCardioDay);
+        const isStandalone = scope === "standalone";
+
         const user = typeof IronAuth !== "undefined" ? IronAuth.getCurrentUser() : null;
-        const comp = this.getCardioComparison(user?.id, cardio.machineKey, cardio.minutes);
-        const totalSec = this.getCardioStopwatchTotalSec(cardio);
-        if (cardio.stopwatchRunning && !this.cardioTimerInterval) {
-            setTimeout(() => this.startCardioTicker(), 50);
+        const comp = this.getCardioComparison(user?.id, selectedKeys[0] || "treadmill", totalMin);
+        const totalSec = this.getCardioStopwatchTotalSec(state);
+        if (state.stopwatchRunning && !this.cardioIntervals[scope]) {
+            setTimeout(() => this.startCardioTickerScoped(scope), 50);
         }
+
+        const targetKey = state.stopwatchTargetKey || selectedKeys[0] || "treadmill";
+        const targetMeta = catalog.find(m => m.key === targetKey) || catalog[0] || {};
+        const splitPresets = isCardioDay ? [20, 30, 40, 45, 60] : [15, 20, 30, 40, 45];
+
+        const titleText = isStandalone
+            ? (isEn ? "Treadmill, Cycle & Elliptical — Multi-Machine Time Split" : "كارديو مرن متعدد الأجهزة (اختر جهازاً أو أكثر وقسّم التوقيت)")
+            : isCardioDay
+            ? (isEn ? "Cardio Day — Flexible Multi-Machine Time Split" : "يوم الكارديو المرن — اختر أكثر من جهاز وقسّم التوقيت")
+            : (isEn ? "Post-Workout Flexible Cardio (1+ Machines)" : "كارديو آخر التمرين (مرن: اختر جهازاً أو أكثر وقسّم الوقت)");
+
+        const subText = isCardioDay && recMin > 0
+            ? (isEn ? `Target ${recMin} min — pick 1, 2 or 3 machines and split or customize duration` : `الهدف المقترح ${recMin} دقيقة — يمكنك اختيار جهاز أو أكثر وتقسيم التوقيت بينها بحرية`)
+            : (isEn ? "Select multiple machines and split your minutes evenly or customize each machine" : "اضغط لاختيار جهاز أو أكثر، ثم قسّم الدقائق تلقائياً أو حدد مدة كل جهاز");
+
+        const cardsHtml = isStandalone ? `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                ${catalog.map(m => {
+                    const rawEx = typeof getExerciseById === "function" ? getExerciseById(m.exerciseId) : null;
+                    const ex = (rawEx && typeof IronI18n !== "undefined") ? IronI18n.trExercise(rawEx) : rawEx;
+                    const slot = state.machines[m.key] || { selected: false, minutes: 0 };
+                    const isSelected = Boolean(slot.selected);
+                    const dispName = isEn ? m.nameEn : m.nameAr;
+                    const badge = isEn ? m.badgeEn : m.badgeAr;
+                    return `
+                        <div onclick="IronLiveGym.toggleCardioMachine('${m.key}', '${scope}')"
+                            class="rounded-2xl border overflow-hidden cursor-pointer transition flex flex-col justify-between ${isSelected ? 'bg-sky-950/35 border-sky-400 shadow-lg shadow-sky-500/15' : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'}">
+                            ${ex ? `
+                                <div class="relative h-40 sm:h-44 bg-slate-950 overflow-hidden">
+                                    <img src="${ex.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${m.nameEn}')"
+                                        class="w-full h-full object-cover" alt="${dispName}">
+                                    <div class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/85 text-[10px] font-black text-sky-300 border border-sky-500/35">
+                                        ${badge}
+                                    </div>
+                                    <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg text-[10px] font-black ${isSelected ? 'bg-sky-500 text-slate-950 shadow' : 'bg-slate-950/85 text-gray-300 border border-slate-700'}">
+                                        ${isSelected ? `✓ ${slot.minutes > 0 ? slot.minutes + (isEn ? 'm' : 'د') : (isEn ? 'Active' : 'مختار')}` : `+ ${isEn ? 'Add' : 'إضافة'}`}
+                                    </div>
+                                </div>
+                            ` : ""}
+                            <div class="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                                <div>
+                                    <h5 class="font-black text-white text-sm">${m.icon} ${dispName}</h5>
+                                    ${ex ? `<p class="text-[11px] text-gray-300 mt-1 line-clamp-2 leading-relaxed">${ex.execution}</p>` : ""}
+                                </div>
+                                ${ex ? `
+                                    <button type="button" onclick="event.stopPropagation(); IronApp.openExerciseDetail('${ex.id}')"
+                                        class="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-black transition">
+                                        📷 ${isEn ? "Full Technique & Mistakes" : "شرح الأداء والأخطاء الكامل ←"}
+                                    </button>
+                                ` : ""}
+                            </div>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                ${catalog.map(m => {
+                    const exObj = typeof getExerciseById === "function" ? getExerciseById(m.exerciseId) : null;
+                    const slot = state.machines[m.key] || { selected: false, minutes: 0 };
+                    const active = Boolean(slot.selected);
+                    const dispName = isEn ? m.nameEn : m.nameAr;
+                    return `
+                        <div onclick="IronLiveGym.toggleCardioMachine('${m.key}', '${scope}')"
+                            role="button" tabindex="0"
+                            class="rounded-xl p-2 border text-start cursor-pointer transition flex items-center sm:flex-col gap-2.5 sm:gap-1.5 ${active ? 'bg-sky-950/35 border-sky-400 shadow-sm shadow-sky-500/20' : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'}">
+                            ${exObj ? `<img src="${exObj.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${m.nameEn}')" alt="${dispName}" class="w-16 h-12 sm:w-full ${isCardioDay ? 'sm:h-20' : 'sm:h-14'} rounded-lg object-cover bg-slate-950 border border-slate-800 flex-shrink-0">` : ""}
+                            <div class="flex-1 sm:w-full min-w-0 flex items-center justify-between gap-1.5">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-black leading-tight ${active ? 'text-sky-300' : 'text-gray-200'} truncate">${m.icon} ${dispName}</div>
+                                    <div class="text-[10px] ${active ? 'text-emerald-300 font-bold' : 'text-gray-400'}">${active ? (slot.minutes > 0 ? `✓ ${slot.minutes} ${isEn ? 'min' : 'د'}` : `✓ ${isEn ? 'Selected' : 'محدد'}`) : `+ ${isEn ? 'Select' : 'اختيار'}`}</div>
+                                </div>
+                                ${exObj ? `
+                                    <button type="button" onclick="event.stopPropagation(); IronApp.openExerciseDetail('${exObj.id}')" title="${isEn ? 'Guide' : 'شرح الجهاز'}"
+                                        class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-[10px] font-bold flex-shrink-0">
+                                        📷
+                                    </button>
+                                ` : ""}
+                            </div>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
 
         return `
             <div class="bg-slate-950/75 border border-sky-500/35 rounded-2xl p-3 sm:p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 flex items-center justify-center text-sm">🏃</span>
-                        <div>
-                            <div class="text-xs font-black text-white">${isEn ? "Daily Cardio & Timing Evaluation" : "الكارديو داخل التمرين والتقييم اليومي"}</div>
-                            <div class="text-[10px] text-gray-400">${isEn ? "Compare today's cardio duration with your previous session" : "قِس وقت الكارديو لتقييم تطورك اليومي عن اليوم السابق"}</div>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/35 text-sky-300 flex items-center justify-center text-base flex-shrink-0">${isCardioDay ? "🔥" : "🏃"}</span>
+                        <div class="min-w-0">
+                            <div class="text-xs sm:text-sm font-black text-white leading-snug">${titleText}</div>
+                            <div class="text-[10px] sm:text-[11px] text-gray-400">${subText}</div>
                         </div>
                     </div>
-                    ${selectedEx ? `
-                        <button type="button" onclick="IronApp.openExerciseDetail('${selectedEx.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-[10px] font-bold transition">
-                            📷 ${isEn ? "Machine Guide" : "شرح وصورة الجهاز"}
-                        </button>
-                    ` : ""}
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${recMin > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-black">🎯 ${isEn ? `Target ${recMin}m` : `الموصى به ${recMin} د`}</span>` : ""}
+                        <span id="${prefix}TotalBadgeText" class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-black">
+                            ${isEn ? `Total: ${totalMin} min • ${selectedKeys.length} ${selectedKeys.length === 1 ? "Machine" : "Machines"}` : `الإجمالي: ${totalMin} د • ${selectedKeys.length} ${selectedKeys.length === 1 ? "جهاز" : "أجهزة"}`}
+                        </span>
+                    </div>
                 </div>
 
-                <!-- اختيار جهاز الكارديو بالصورة التوضيحية -->
-                <div class="grid grid-cols-3 gap-2">
-                    ${catalog.map(m => {
-                        const exObj = typeof getExerciseById === "function" ? getExerciseById(m.exerciseId) : null;
-                        const active = m.key === cardio.machineKey;
-                        const dispName = isEn ? m.nameEn : m.nameAr;
-                        return `
-                            <button type="button" onclick="IronLiveGym.selectCardioMachine('${m.key}')"
-                                class="rounded-xl p-2 border text-start transition flex flex-col gap-1.5 ${active ? 'bg-sky-500/15 border-sky-400 shadow-sm shadow-sky-500/20' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'}">
-                                ${exObj ? `<img src="${exObj.gif}" onerror="this.onerror=null;this.src=IronApp.getExerciseFallbackSvg('${m.nameEn}')" alt="${dispName}" class="w-full h-14 sm:h-16 rounded-lg object-cover bg-slate-950 border border-slate-800">` : ""}
-                                <div class="text-[11px] font-black leading-tight ${active ? 'text-sky-300' : 'text-gray-200'} truncate">${m.icon} ${dispName}</div>
+                ${cardsHtml}
+
+                <!-- شريط تقسيم التوقيت الذكي على الأجهزة المختارة -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-black text-sky-300">⚖️ ${isEn ? `Split across (${selectedKeys.length}):` : `تقسيم الوقت على (${selectedKeys.length}):`}</span>
+                        ${splitPresets.map(min => `
+                            <button type="button" onclick="IronLiveGym.splitCardioMinutesEqual(${min}, '${scope}')"
+                                class="px-2 py-1 rounded-lg text-[11px] font-black border transition ${totalMin === min ? 'bg-sky-500 text-slate-950 border-sky-400' : 'bg-slate-950/75 text-gray-200 border-slate-700 hover:border-sky-400'}">
+                                ${min}${isEn ? "m" : "د"}
                             </button>
+                        `).join("")}
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <input id="${prefix}CustomSplitInput" type="number" min="0" max="240" value="${totalMin}"
+                            class="w-14 bg-slate-950 border border-slate-700 rounded-lg py-1 text-center text-xs font-black text-sky-300 font-mono outline-none focus:border-sky-400">
+                        <button type="button" onclick="IronLiveGym.splitCardioFromCustomInput('${scope}')"
+                            class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-[11px] font-black transition whitespace-nowrap">
+                            ⚖️ ${isEn ? "Split Equally" : "قسّم بالتساوي"}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- تفاصيل وقت وملاحظة كل جهاز محدد -->
+                <div class="space-y-2">
+                    ${selectedKeys.map(key => {
+                        const meta = catalog.find(m => m.key === key) || {};
+                        const slot = state.machines[key] || { minutes: 0, note: "" };
+                        const dispName = isEn ? meta.nameEn : meta.nameAr;
+                        const isTimerTarget = targetKey === key;
+                        return `
+                            <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-2.5 flex flex-col md:flex-row md:items-center gap-2">
+                                <div class="flex items-center justify-between gap-2 md:w-52 flex-shrink-0">
+                                    <span class="text-xs font-black text-white truncate">${meta.icon || "🏃"} ${dispName}</span>
+                                    <div class="flex items-center gap-1">
+                                        ${selectedKeys.length > 1 ? `
+                                            <button type="button" onclick="IronLiveGym.setCardioStopwatchTarget('${key}', '${scope}')"
+                                                title="${isEn ? 'Link stopwatch to this machine' : 'ربط المؤقت بهذا الجهاز'}"
+                                                class="px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${isTimerTarget ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-800 text-gray-400 border-slate-700 hover:text-amber-300'}">
+                                                ⏱️
+                                            </button>
+                                            <button type="button" onclick="IronLiveGym.toggleCardioMachine('${key}', '${scope}')"
+                                                title="${isEn ? 'Remove machine' : 'إزالة الجهاز'}"
+                                                class="px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-[10px] font-bold">
+                                                ✕
+                                            </button>
+                                        ` : ""}
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 flex-shrink-0">
+                                    <button type="button" onclick="IronLiveGym.adjustCardioMachineMinutes('${key}', -5, '${scope}')"
+                                        class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-white">-5</button>
+                                    <input id="${prefix}MinInput_${key}" type="number" min="0" max="240" value="${slot.minutes || 0}"
+                                        oninput="IronLiveGym.setCardioMachineMinutes('${key}', this.value, '${scope}', false)"
+                                        class="w-14 bg-slate-950 border border-sky-500/40 rounded-lg py-1 text-center text-xs font-black text-sky-300 font-mono outline-none">
+                                    <span class="text-[11px] font-bold text-gray-400">${isEn ? "min" : "د"}</span>
+                                    <button type="button" onclick="IronLiveGym.adjustCardioMachineMinutes('${key}', 5, '${scope}')"
+                                        class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-white">+5</button>
+                                </div>
+
+                                <input type="text" value="${(slot.note || '').replace(/"/g, '&quot;')}"
+                                    oninput="IronLiveGym.setCardioMachineNote('${key}', this.value, '${scope}')"
+                                    placeholder="${isEn ? (meta.targetHintEn || 'Speed / Incline / Level') : (meta.targetHintAr || 'السرعة / الميلان / المستوى')}"
+                                    class="flex-1 w-full bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-sky-500">
+                            </div>
                         `;
                     }).join("")}
                 </div>
 
-                <!-- مؤقت الكارديو المباشر + إدخال الدقائق + مقارنة اليوم باليوم السابق -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-center">
-                    <div class="flex flex-wrap items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-xl p-2">
-                        <span class="text-[11px] font-bold text-gray-300 px-1">${isEn ? "Duration:" : "المدة:"}</span>
-                        <button type="button" onclick="IronLiveGym.adjustCardioMinutes(-5)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-white">-5</button>
-                        <input id="liveGymCardioMinutesInput" type="number" min="0" max="240" value="${cardio.minutes || 0}"
-                            oninput="IronLiveGym.setCardioMinutes(this.value)"
-                            class="w-14 bg-slate-950 border border-sky-500/40 rounded-lg py-1 text-center text-xs font-black text-sky-300 font-mono outline-none">
-                        <span class="text-[11px] font-bold text-gray-400">${isEn ? "min" : "د"}</span>
-                        <button type="button" onclick="IronLiveGym.adjustCardioMinutes(5)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-black text-white">+5</button>
-
-                        <span id="liveGymCardioStopwatchText" class="ms-auto font-mono text-xs font-black text-amber-300 px-2 py-1 rounded bg-slate-950 border border-slate-800">${this.formatDurationClock(totalSec)}</span>
-                        <button type="button" onclick="IronLiveGym.toggleCardioStopwatch()" class="px-2.5 py-1 rounded-lg ${cardio.stopwatchRunning ? 'bg-amber-500 text-slate-950' : 'bg-sky-500/20 text-sky-300 border border-sky-500/40'} text-[11px] font-black transition">
-                            ${cardio.stopwatchRunning ? (isEn ? "⏸ Pause" : "⏸ إيقاف") : (isEn ? "▶ Timer" : "▶ مؤقت")}
+                <!-- المؤقت المباشر + تقييم التطور + زر الحفظ للكارديو المستقل -->
+                <div class="grid grid-cols-1 ${isStandalone ? 'lg:grid-cols-2' : 'md:grid-cols-2'} gap-2.5 items-center">
+                    <div class="flex flex-wrap items-center gap-2 bg-slate-900/85 border border-slate-800 rounded-xl p-2">
+                        <span class="text-[10px] font-bold text-gray-300 truncate max-w-[120px]">${targetMeta.icon || "⏱️"} ${isEn ? (targetMeta.nameEn || "Timer") : (targetMeta.nameAr || "المؤقت")}</span>
+                        <span id="${prefix}StopwatchText" class="font-mono text-xs font-black text-amber-300 px-2 py-1 rounded bg-slate-950 border border-slate-800">${this.formatDurationClock(totalSec)}</span>
+                        <button type="button" onclick="IronLiveGym.toggleCardioStopwatchScoped('${scope}')"
+                            class="flex-1 py-1 px-2.5 rounded-lg text-[11px] font-black transition ${state.stopwatchRunning ? 'bg-amber-500 text-slate-950' : 'bg-sky-500/20 text-sky-300 border border-sky-500/40'}">
+                            ${state.stopwatchRunning ? (isEn ? "⏸ Pause" : "⏸ إيقاف") : (isEn ? "▶ Timer" : "▶ مؤقت")}
                         </button>
+                        <button type="button" onclick="IronLiveGym.stopCardioStopwatchScoped(true, '${scope}')" title="${isEn ? 'Reset timer' : 'تصفير المؤقت'}"
+                            class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-gray-300">🔄</button>
                     </div>
 
-                    <input type="text" value="${(cardio.speedOrNote || '').replace(/"/g, '&quot;')}"
-                        oninput="IronLiveGym.setCardioNote(this.value)"
-                        placeholder="${isEn ? (selectedMeta.targetHintEn || 'Speed / Incline / Level') : (selectedMeta.targetHintAr || 'السرعة / الميلان / المستوى')}"
-                        class="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-sky-500">
-                </div>
-
-                <div id="liveGymCardioComparisonBox" class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-[11px]">
-                    ${this.formatCardioComparisonHtml(comp, cardio.minutes, isEn)}
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-[11px]">
+                        <div id="${prefix}ComparisonBox" class="flex-1 min-w-0">${this.formatCardioComparisonHtml(comp, totalMin, isEn)}</div>
+                        ${isStandalone ? `
+                            <button type="button" onclick="IronApp.saveStandaloneCardio()"
+                                class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-black text-xs shadow-lg shadow-sky-500/20 hover:opacity-90 transition whitespace-nowrap">
+                                ${isEn ? "Save Cardio ✅" : "حفظ الكارديو ✅"}
+                            </button>
+                        ` : ""}
+                    </div>
                 </div>
             </div>
         `;
+    },
+
+    renderCardioSectionHtml() {
+        const cardio = this.ensureCardioState();
+        const isGymCardioDay = Boolean(this.currentWorkout?.isCardioDay) && this.currentWorkout?.programId !== "prog_home";
+        return this.renderMultiMachineCardioHtml(cardio, {
+            scope: "live",
+            isCardioDay: isGymCardioDay,
+            recommendedMinutes: this.currentWorkout?.recommendedCardioMinutes || 0
+        });
     },
 
     // إنهاء التمرين وحفظ البيانات وأسماء التمارين المنجزة في سجل المتدرب
     async finishWorkout() {
         if (!this.currentWorkout) return;
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
-
-        const totalSets = this.currentWorkout.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
-        const completedSets = this.currentWorkout.exercises.reduce((acc, ex) => acc + ex.sets.filter(s => s.completed).length, 0);
+        const w = this.currentWorkout;
+        const isGymCardioDay = Boolean(w.isCardioDay) && w.programId !== "prog_home";
 
         const cardioState = this.ensureCardioState();
         if (cardioState.stopwatchRunning) {
             const totalSec = this.getCardioStopwatchTotalSec(cardioState);
             if (totalSec >= 30) {
-                cardioState.minutes = Math.max(cardioState.minutes || 0, Math.max(1, Math.round(totalSec / 60)));
+                const targetKey = cardioState.stopwatchTargetKey || this.getCardioSelectedKeys(cardioState)[0];
+                const slot = cardioState.machines[targetKey];
+                if (slot) {
+                    slot.minutes = Math.max(slot.minutes || 0, Math.max(1, Math.round(totalSec / 60)));
+                }
             }
         }
-        const cardioMin = Math.max(0, parseInt(cardioState.minutes) || 0);
         this.stopCardioStopwatch(false);
 
-        if (completedSets === 0 && cardioMin === 0) {
+        const cardioEntries = this.buildCardioEntries(cardioState);
+        const cardioMin = cardioEntries.reduce((s, e) => s + e.durationMinutes, 0);
+
+        let totalSets = w.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+        let completedSets = w.exercises.reduce((acc, ex) => acc + ex.sets.filter(s => s.completed).length, 0);
+
+        if (isGymCardioDay) {
+            if (cardioEntries.length === 0 || cardioMin === 0) {
+                showToast(isEn ? "Please set cardio duration (at least 1 min) before saving Cardio Day" : "يرجى إدخال وقت الكارديو (دقيقة على الأقل) لجهاز واحد على الأقل قبل حفظ اليوم", "error");
+                return;
+            }
+            totalSets = cardioEntries.length;
+            completedSets = cardioEntries.length;
+        } else if (completedSets === 0 && cardioMin === 0) {
             const errMsg = typeof IronI18n !== "undefined"
                 ? IronI18n.t("gym_err_no_sets")
                 : (isEn ? "Please mark at least one set as Complete (✓) before saving the workout" : "يرجى إتمام جولة واحدة على الأقل (الضغط على Complete) قبل حفظ التمرين");
@@ -737,42 +1249,48 @@ const IronLiveGym = {
         const user = IronAuth.getCurrentUser();
         const traineeId = user && user.id ? user.id : "guest";
 
-        const totalVolumeKg = this.currentWorkout.exercises.reduce((acc, ex) => {
+        const totalVolumeKg = isGymCardioDay ? 0 : w.exercises.reduce((acc, ex) => {
             return acc + ex.sets.reduce((sAcc, s) => {
-                const w = parseFloat(s.weight) || 0;
+                const wKg = parseFloat(s.weight) || 0;
                 const r = parseInt(s.actualReps) || parseInt(ex.repsTarget) || 8;
-                return sAcc + (s.completed && w > 0 ? w * r : 0);
+                return sAcc + (s.completed && wKg > 0 ? wKg * r : 0);
             }, 0);
         }, 0);
 
-        // استخراج أسماء التمارين التي تم إنجازها (كلياً أو جزئياً) مع عدد الجولات وأعلى وزن
-        const completedExercises = this.currentWorkout.exercises
-            .map(ex => {
-                const doneSets = ex.sets.filter(s => s.completed);
-                if (doneSets.length === 0) return null;
-                const maxWeightKg = doneSets.reduce((max, s) => Math.max(max, parseFloat(s.weight) || 0), 0);
-                return {
-                    exerciseId: ex.exerciseId,
-                    name: ex.displayNameEn || (ex.details ? ex.details.nameEn : ex.exerciseId),
-                    completedSets: doneSets.length,
-                    totalSets: ex.sets.length,
-                    isFull: doneSets.length === ex.sets.length,
-                    maxWeightKg: Math.round(maxWeightKg * 10) / 10
-                };
-            })
-            .filter(Boolean);
+        // استخراج التمارين المنجزة + أجهزة الكارديو المختارة في الجلسة
+        const completedExercises = isGymCardioDay
+            ? [...cardioEntries]
+            : w.exercises
+                .map(ex => {
+                    const doneSets = ex.sets.filter(s => s.completed);
+                    if (doneSets.length === 0) return null;
+                    const maxWeightKg = doneSets.reduce((max, s) => Math.max(max, parseFloat(s.weight) || 0), 0);
+                    return {
+                        exerciseId: ex.exerciseId,
+                        name: ex.displayNameEn || (ex.details ? ex.details.nameEn : ex.exerciseId),
+                        completedSets: doneSets.length,
+                        totalSets: ex.sets.length,
+                        isFull: doneSets.length === ex.sets.length,
+                        maxWeightKg: Math.round(maxWeightKg * 10) / 10
+                    };
+                })
+                .filter(Boolean);
 
-        if (cardioMin > 0) {
-            completedExercises.push(this.buildCardioExerciseEntry(cardioState));
+        if (!isGymCardioDay && cardioEntries.length > 0) {
+            completedExercises.push(...cardioEntries);
+            if (completedSets === 0) {
+                completedSets = cardioEntries.length;
+                totalSets = cardioEntries.length;
+            }
         }
 
         const entry = {
             id: "log_" + Date.now(),
             traineeId,
             date: new Date().toISOString(),
-            programId: this.currentWorkout.programId,
-            programName: this.currentWorkout.programName,
-            dayTitle: this.currentWorkout.dayTitle,
+            programId: w.programId,
+            programName: w.programName,
+            dayTitle: w.dayTitle,
             completedSets,
             totalSets,
             totalVolumeKg: Math.round(totalVolumeKg),
@@ -786,30 +1304,70 @@ const IronLiveGym = {
 
         sessionStorage.removeItem("iron_active_workout");
         closeModal("liveGymModal");
-        showToast(isEn ? "Great workout! 🔥 Session & completed exercises saved" : "عاش يا وحش! 🔥 تم حفظ الجلسة وأسماء التمارين المنجزة في سجلك", "success");
+        showToast(
+            isGymCardioDay
+                ? (isEn ? `Cardio Day saved! 🔥 ${cardioMin} min across ${cardioEntries.length} machine(s)` : `عاش! 🔥 تم حفظ يوم الكارديو (${cardioMin} دقيقة على ${cardioEntries.length} جهاز)`)
+                : (isEn ? "Great workout! 🔥 Session & completed exercises saved" : "عاش يا وحش! 🔥 تم حفظ الجلسة والتمارين والكارديو في سجلك"),
+            "success"
+        );
         this.currentWorkout = null;
 
         if (typeof IronApp !== "undefined") {
             if (IronApp.renderWorkoutLogs) IronApp.renderWorkoutLogs();
-            if (IronApp.selectProgram) IronApp.selectProgram(IronApp.selectedProgramId);
+            if (IronApp.renderCardioEvaluationView) IronApp.renderCardioEvaluationView();
+            if (IronApp.renderSpecialtyProgramView && (w.programId === "prog_home" || w.programId === "prog_csection")) {
+                IronApp.renderSpecialtyProgramView(w.programId);
+            }
+            if (IronApp.selectProgram && IronApp.selectedProgramId) IronApp.selectProgram(IronApp.selectedProgramId);
         }
     },
 
-    // رسم واجهة الجيم التفاعلية (التمارين بالإنجليزية ومطابقة لعدد الجولات والتكرارات بالتصميم)
+    // رسم واجهة الجيم التفاعلية (التمارين بالإنجليزية أو يوم الكارديو المرن بالكامل)
     renderLiveGymModal() {
         const modal = document.getElementById("liveGymModalContent");
         if (!modal || !this.currentWorkout) return;
 
         const w = this.currentWorkout;
-        const ex = w.exercises[this.activeExerciseIndex];
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const txt = (k, v) => typeof IronI18n !== "undefined" ? IronI18n.t(k, v) : k;
+        const isGymCardioDay = Boolean(w.isCardioDay) && w.programId !== "prog_home";
+        const cardioState = this.ensureCardioState();
+        const cardioTotalMin = this.getCardioTotalMinutes(cardioState);
+
+        if (isGymCardioDay) {
+            const headingTitle = isEn ? w.dayTitle : (w.dayTitleAr || w.dayTitle);
+            modal.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-3 sm:mb-4">
+                    <div dir="${isEn ? 'ltr' : 'rtl'}" class="${isEn ? 'text-left' : 'text-right'} min-w-0 flex-1">
+                        <span class="text-[11px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 inline-block max-w-full truncate">${w.programName}</span>
+                        <h3 class="text-base sm:text-lg font-black text-white mt-1 truncate">${headingTitle}</h3>
+                    </div>
+                    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <button onclick="IronLiveGym.resetAllWorkoutSets()" class="px-2 sm:px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold text-[11px] sm:text-xs rounded-lg transition whitespace-nowrap">
+                            ${txt("gym_reset_all_btn")}
+                        </button>
+                        <button onclick="IronLiveGym.finishWorkout()" class="px-2.5 sm:px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-[11px] sm:text-xs rounded-lg shadow-lg shadow-emerald-500/20 hover:opacity-90 whitespace-nowrap">
+                            ${txt("gym_finish")}
+                        </button>
+                        <button onclick="closeModal('liveGymModal')" class="text-gray-400 hover:text-white text-xl p-1">✕</button>
+                    </div>
+                </div>
+
+                <div id="liveGymCardioSlot" class="mb-2">
+                    ${this.renderCardioSectionHtml()}
+                </div>
+            `;
+            return;
+        }
+
+        const ex = w.exercises[this.activeExerciseIndex] || w.exercises[0];
+        if (!ex) return;
         const rawDetails = ex.details || { nameEn: ex.displayNameEn, gif: "", muscle: "Workout", execution: "" };
         const details = typeof IronI18n !== "undefined" ? IronI18n.trExercise(rawDetails) : rawDetails;
-        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
         const isRehab = w.programId === "prog_csection" || rawDetails.muscle === "بعد الولادة القيصرية";
         const exerciseTitleEn = ex.displayNameEn || details.nameEn;
         const exerciseTitleDisp = isRehab && !isEn && rawDetails.nameAr ? rawDetails.nameAr : exerciseTitleEn;
 
-        const txt = (k, v) => typeof IronI18n !== "undefined" ? IronI18n.t(k, v) : k;
         const doneExercisesInSession = w.exercises
             .map(item => {
                 const dCount = item.sets.filter(s => s.completed).length;
@@ -830,6 +1388,13 @@ const IronLiveGym = {
                     <h3 class="text-base sm:text-lg font-black text-white mt-1 truncate">${w.dayTitle}</h3>
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    ${w.programId === "prog_csection" ? "" : `
+                        <button type="button" onclick="document.getElementById('liveGymCardioSlot')?.scrollIntoView({ behavior: 'smooth', block: 'start' })"
+                            id="liveGymCardioJumpBadge"
+                            class="px-2 sm:px-2.5 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 font-bold text-[11px] sm:text-xs rounded-lg transition whitespace-nowrap">
+                            ${isEn ? `🏃 Cardio (${cardioTotalMin}m)` : `🏃 كارديو (${cardioTotalMin}د)`}
+                        </button>
+                    `}
                     <button onclick="IronLiveGym.resetAllWorkoutSets()" class="px-2 sm:px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold text-[11px] sm:text-xs rounded-lg transition whitespace-nowrap">
                         ${txt("gym_reset_all_btn")}
                     </button>
@@ -841,12 +1406,6 @@ const IronLiveGym = {
             </div>
 
             <!-- مؤشر التنقل بين تمارين اليوم (عمودان على الجوال، صفان متناسقان على الشاشات الأوسع) -->
-            ${w.programId === "prog_csection" ? "" : `
-                <div id="liveGymCardioSlot" class="mb-3">
-                    ${this.renderCardioSectionHtml()}
-                </div>
-            `}
-
             <div class="live-gym-ex-tabs grid gap-1.5 sm:gap-2 mb-3" dir="ltr" style="--gym-cols: ${Math.max(2, Math.ceil(w.exercises.length / 2))};">
                 ${w.exercises.map((item, idx) => {
                     const label = (isRehab && !isEn && item.details?.nameAr) ? item.details.nameAr : (item.displayNameEn || item.details?.nameEn || `Exercise ${idx + 1}`);
@@ -940,7 +1499,7 @@ const IronLiveGym = {
             </div>
 
             <!-- جدول الجولات وتسجيل الأوزان -->
-            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-3 sm:p-4">
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-3 sm:p-4 mb-3">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                     <h4 class="font-black text-xs sm:text-sm text-white flex items-center gap-2">
                         <span>${txt("gym_log_title")} (${ex.setsTarget} × ${ex.repsTarget})</span>
@@ -987,6 +1546,13 @@ const IronLiveGym = {
                     `).join('')}
                 </div>
             </div>
+
+            <!-- كارديو آخر التمرين المرن (اختيار جهاز أو أكثر وتقسيم التوقيت) -->
+            ${w.programId === "prog_csection" ? "" : `
+                <div id="liveGymCardioSlot">
+                    ${this.renderCardioSectionHtml()}
+                </div>
+            `}
         `;
     }
 };

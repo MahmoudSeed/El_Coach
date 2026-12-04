@@ -268,28 +268,16 @@ const IronCoachPanel = {
 
                                     <div class="space-y-2 pt-3 border-t border-slate-800 mt-2">
                                         <div class="flex items-center gap-1.5 flex-wrap">
-                                            <button onclick="IronCoachPanel.renewTrainee('${t.id}', 1)" class="px-2 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-xl text-[10px] font-black transition whitespace-nowrap" title="1 SAR">
-                                                ${isEn ? '⚡ +1d' : '⚡ +1 يوم'}
+                                            <button onclick="IronCoachPanel.openRenewTraineeModal('${t.id}')" class="flex-1 py-1.5 px-3 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/35 rounded-xl text-[11px] font-black transition whitespace-nowrap">
+                                                ${txt("coach_renew_single_btn")}
                                             </button>
-                                            <button onclick="IronCoachPanel.renewTrainee('${t.id}', 30)" class="flex-1 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-[10px] font-black transition whitespace-nowrap" title="139">
-                                                ${isEn ? '+1M' : '+1 شهر'}
-                                            </button>
-                                            <button onclick="IronCoachPanel.renewTrainee('${t.id}', 60)" class="flex-1 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-[10px] font-black transition whitespace-nowrap" title="239">
-                                                ${isEn ? '+2M' : '+2 شهر'}
-                                            </button>
-                                            <button onclick="IronCoachPanel.renewTrainee('${t.id}', 90)" class="flex-1 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 rounded-xl text-[10px] font-black transition whitespace-nowrap" title="299">
-                                                ${isEn ? '+3M 🔥' : '+3 شهور 🔥'}
-                                            </button>
-                                            <button onclick="IronCoachPanel.impersonateTrainee('${t.id}')" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-gray-200 rounded-xl text-[10px] font-bold transition whitespace-nowrap">
+                                            <button onclick="IronCoachPanel.impersonateTrainee('${t.id}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-gray-200 rounded-xl text-[11px] font-bold transition whitespace-nowrap">
                                                 <span>${txt("coach_view_btn")}</span>
                                             </button>
                                         </div>
                                         <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
                                             <button onclick="IronCoachPanel.openEditTraineeModal('${t.id}')" class="flex-1 min-w-[70px] py-1.5 bg-slate-800 hover:bg-slate-700 text-gray-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 whitespace-nowrap">
                                                 <span>${txt("coach_edit_btn")}</span>
-                                            </button>
-                                            <button onclick="IronCoachPanel.resetTraineeWorkouts('${t.id}')" class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/25 rounded-xl text-[11px] font-bold transition whitespace-nowrap" title="${txt("coach_reset_wo_btn")}">
-                                                <span>${txt("coach_reset_wo_btn")}</span>
                                             </button>
                                             <button onclick="IronCoachPanel.messageTraineeWhatsapp('${t.id}')" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 rounded-xl text-[11px] font-bold transition whitespace-nowrap">
                                                 <span>${txt("coach_wa_btn")}</span>
@@ -433,6 +421,42 @@ const IronCoachPanel = {
     setFilter(status) {
         this.filterStatus = status;
         this.renderCoachDashboard();
+    },
+
+    openRenewTraineeModal(id) {
+        const trainees = IronAuth.getAllTrainees().map(t => IronAuth.refreshSubscriptionStatus(t));
+        const t = trainees.find(item => item.id === id);
+        if (!t) return;
+
+        const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const dispName = typeof IronI18n !== "undefined" ? IronI18n.trName(t) : t.name;
+        const idEl = document.getElementById("coachRenewTraineeId");
+        const infoEl = document.getElementById("coachRenewTargetInfo");
+        const customEl = document.getElementById("coachRenewCustomDays");
+        if (idEl) idEl.value = t.id;
+        if (customEl) customEl.value = 30;
+        if (infoEl) {
+            infoEl.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-white font-black">${dispName} <span class="text-gray-400 font-mono" dir="ltr">@${t.username}</span></span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] font-black">${t.daysLeft} ${isEn ? "days left" : "يوم متبقي"}</span>
+                </div>
+            `;
+        }
+        openModal("coachRenewModal");
+    },
+
+    async confirmCoachRenew(days = 30) {
+        const id = document.getElementById("coachRenewTraineeId")?.value;
+        if (!id) return;
+        await this.renewTrainee(id, days);
+        closeModal("coachRenewModal");
+    },
+
+    async confirmCustomCoachRenew() {
+        const rawDays = parseInt(document.getElementById("coachRenewCustomDays")?.value) || 30;
+        const cleanDays = Math.max(1, Math.min(730, rawDays));
+        await this.confirmCoachRenew(cleanDays);
     },
 
     async renewTrainee(id, days = 30) {

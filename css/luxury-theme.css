@@ -322,6 +322,7 @@ html[data-theme="light"] body::before {
 
 html[data-theme="light"] .bg-slate-900,
 html[data-theme="light"] .bg-slate-900\/70,
+html[data-theme="light"] .bg-slate-900\/75,
 html[data-theme="light"] .bg-slate-900\/80,
 html[data-theme="light"] .bg-slate-900\/85,
 html[data-theme="light"] .bg-slate-900\/90,
@@ -377,7 +378,10 @@ html[data-theme="light"] .bg-cyan-950\/20 {
 }
 html[data-theme="light"] .bg-sky-950\/30,
 html[data-theme="light"] .bg-sky-950\/35 {
-    background-color: rgba(14, 165, 233, 0.1) !important;
+    background-color: rgba(240, 249, 255, 0.95) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--card-shadow);
 }
 
 /* الحدود في الوضع الفاتح الناري */
