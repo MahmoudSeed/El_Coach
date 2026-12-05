@@ -174,9 +174,9 @@ const IronCoachPanel = {
                             const recDays = Number(t.lastRenewalReceipt?.planDays) || 30;
                             const recMonths = t.lastRenewalReceipt?.planMonths !== undefined ? Number(t.lastRenewalReceipt.planMonths) : Math.round(recDays / 30);
                             const recPrice = t.lastRenewalReceipt?.planPrice ? `${t.lastRenewalReceipt.planPrice} ${isEn ? 'SAR' : 'ر.س'}` : '';
-                            const recLabel = recDays === 1
-                                ? (isEn ? 'Pending (1-Day Trial)' : 'إيصال تجربة يوم واحد (1 يوم)')
-                                : (isEn ? `Pending (${recMonths}M • ${recDays}d)` : `إيصال باقة ${recMonths} شهر (${recDays} يوم)`);
+                            const recLabel = recMonths >= 1
+                                ? (isEn ? `Pending (${recMonths}M • ${recDays}d)` : `إيصال باقة ${recMonths} شهر (${recDays} يوم)`)
+                                : (isEn ? `Pending (${recDays}d)` : `إيصال (${recDays} يوم)`);
                             const receiptNotice = hasPendingReceipt
                                 ? `<div class="mt-2 px-2.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5 text-[11px]">
                                         <div class="flex items-center justify-between gap-2">

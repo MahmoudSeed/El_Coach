@@ -2997,7 +2997,7 @@ const IronApp = {
                 <h4 class="text-sm font-black text-emerald-400">Terms &amp; Conditions — IronCoach Pro</h4>
                 <p>Welcome to <strong>IronCoach Pro</strong>, a digital online coaching platform providing personalized workout plans, nutrition/macro schedules, and progress tracking.</p>
                 <ul class="list-disc ps-5 space-y-1.5">
-                    <li><strong>Plans &amp; Pricing:</strong> 1-Day Trial (${sp.trialDay ?? 1} ${curr}), 1 Month (${sp.monthly ?? 139} ${curr}), 2 Months (${sp.twoMonths ?? 239} ${curr}), and 3 Months (${sp.threeMonths ?? 299} ${curr}).</li>
+                    <li><strong>Plans &amp; Pricing:</strong> 1 Month (${sp.monthly ?? 139} ${curr}), 2 Months (${sp.twoMonths ?? 239} ${curr}), and 3 Months (${sp.threeMonths ?? 299} ${curr}).</li>
                     <li><strong>Personal Account Use:</strong> Subscriptions grant single-user access and may not be shared or resold.</li>
                     <li><strong>Health Notice:</strong> Training and meal guidance are for general fitness and educational purposes. Subscribers with chronic conditions or recent surgery must consult a physician prior to exercising.</li>
                     <li><strong>Payment &amp; Activation:</strong> Subscriptions activate immediately upon verified online payment or upon coach review of manual transfer receipts.</li>
@@ -3036,7 +3036,7 @@ const IronApp = {
                 <h4 class="text-sm font-black text-emerald-400">الشروط والأحكام — منصة أيرون كوتش برو</h4>
                 <p>تقدم منصة <strong>أيرون كوتش برو (IronCoach Pro)</strong> خدمات رقمية عبر الإنترنت تشمل تصميم خطط التمرين الرياضية، الجداول الغذائية المحسوبة، والمتابعة الإلكترونية مع المدرب.</p>
                 <ul class="list-disc ps-5 space-y-1.5">
-                    <li><strong>الباقات والأسعار:</strong> باقة التجربة ليوم واحد (${sp.trialDay ?? 1} ${curr})، باقة شهر واحد (${sp.monthly ?? 139} ${curr})، باقة شهرين (${sp.twoMonths ?? 239} ${curr})، وباقة 3 شهور (${sp.threeMonths ?? 299} ${curr}).</li>
+                    <li><strong>الباقات والأسعار:</strong> باقة شهر واحد (${sp.monthly ?? 139} ${curr})، باقة شهرين (${sp.twoMonths ?? 239} ${curr})، وباقة 3 شهور (${sp.threeMonths ?? 299} ${curr}).</li>
                     <li><strong>استخدام الحساب:</strong> الاشتراك شخصي لمستفيد واحد فقط ولا يجوز مشاركته أو إعادة بيعه.</li>
                     <li><strong>التنويه الصحي:</strong> الخطط الرياضية والغذائية ذات طابع إرشادي ولياقي؛ ويُشترط لمن يعاني من حالات صحية أو عمليات جراحية استشارة الطبيب المختص قبل البدء.</li>
                     <li><strong>تفعيل الاشتراك:</strong> يتم تفعيل الاشتراك تلقائياً فور نجاح الدفع الإلكتروني أو بعد مراجعة الكوتش لإيصال التحويل البنكي.</li>
@@ -3203,15 +3203,6 @@ const IronApp = {
             : (config.subscriptionPrice?.currency || "ر.س");
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
 
-        if (m === 0) {
-            return {
-                months: 0,
-                days: 1,
-                price: 1,
-                currencyTxt,
-                title: isEn ? "1-Day Trial (1 Day)" : "باقة تجربة يوم واحد (1 يوم)"
-            };
-        }
         if (m === 3) {
             return {
                 months: 3,
@@ -4770,7 +4761,6 @@ const IronApp = {
             `;
         } else {
             const tiers = [
-                { m: 0, titleAr: "تجربة يوم واحد ⚡", subAr: "يوم تجريبي كامل للتطبيق", titleEn: "1-Day Trial ⚡", subEn: "Full 1-day trial access", badge: "" },
                 { m: 1, titleAr: "باقة شهر واحد", subAr: "خطة متكاملة + متابعة أسبوعية لمدة 30 يوم", titleEn: "1-Month Plan", subEn: "30 days full workouts & diet coaching", badge: "" },
                 { m: 2, titleAr: "باقة شهرين", subAr: "60 يوماً • وفر 39 ر.س", titleEn: "2-Month Plan", subEn: "60 days • Save 39 SAR", badge: isEn ? "Save" : "وفر 39" },
                 { m: 3, titleAr: "باقة 3 شهور 🔥", subAr: "الخيار الأفضل للنتائج الواضحة لمدة 90 يوم • وفر 118", titleEn: "3-Month Plan 🔥", subEn: "90 days best value • Save 118 SAR", badge: isEn ? "Best Value" : "وفر 118" }
@@ -5035,7 +5025,7 @@ const IronApp = {
             },
             {
                 q: "What subscription packages are available?",
-                a: "Flexible plans start from a 1-day trial (1 SAR) up to 1-month, 2-month, and 3-month packages, with quick verification and renewal."
+                a: "Flexible 1-month, 2-month, and 3-month packages tailored to your goal, with quick verification and instant activation."
             },
             {
                 q: "Can I use it like a mobile app on iPhone & Android?",
@@ -5056,7 +5046,7 @@ const IronApp = {
             },
             {
                 q: "ما هي الباقات المتوفرة وكيف يتم التفعيل؟",
-                a: "تتوفر باقات مرنة تبدأ من تجربة يوم (1 ر.س) وحتى شهر وشهرين و3 شهور، مع تفعيل سريع بعد إتمام الدفع أو رفع الإيصال."
+                a: "تتوفر باقات مرنة تناسب هدفك (شهر واحد، شهرين، و3 شهور) مع تفعيل سريع بعد إتمام الدفع أو رفع الإيصال."
             },
             {
                 q: "هل يعمل الموقع كتطبيق على الآيفون والأندرويد؟",
