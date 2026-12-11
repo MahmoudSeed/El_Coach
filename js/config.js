@@ -31,6 +31,10 @@ function verifyPassword(inputPassword, storedPassword) {
 const IronConfig = {
     appName: "أيرون كوتش",
     appVersion: "2.1.0",
+    features: {
+        // مؤقت لحين استكمال إجراءات وثيقة العمل الحر: تغييره إلى true يعيد قسم الباقات والأسعار والتجديد للعملاء فوراً
+        clientPricingEnabled: false
+    },
     coachInfo: {
         name: "الكوتش محمود",
         title: "مدرب معتمد NASM & خبير تغذية رياضية",
@@ -136,11 +140,15 @@ const IronConfig = {
 // استرجاع وحفظ الإعدادات من ذاكرة الكلاود السحابية (Supabase app_settings) بدون تخزين كلمات مرور محلياً
 function getAppConfig() {
     if (typeof IronSupabase !== "undefined" && IronSupabase.cache && IronSupabase.cache.appConfig) {
-        return IronSupabase.cache.appConfig;
+        return {
+            ...IronSupabase.cache.appConfig,
+            features: { ...(IronConfig.features || {}), ...(IronSupabase.cache.appConfig.features || {}) }
+        };
     }
     return {
         appName: IronConfig.appName,
         appVersion: IronConfig.appVersion,
+        features: { ...(IronConfig.features || {}) },
         coachInfo: { ...IronConfig.coachInfo },
         subscriptionPrice: { ...IronConfig.subscriptionPrice }
     };

@@ -366,8 +366,10 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold pt-1">
                         <a href="?policy=terms" onclick="event.preventDefault();IronApp.openLegalModal('terms')" class="text-emerald-400 hover:underline" data-i18n="legal_terms_link">الشروط والأحكام</a>
-                        <span class="text-slate-600">•</span>
-                        <a href="?policy=refund" onclick="event.preventDefault();IronApp.openLegalModal('refund')" class="text-emerald-400 hover:underline" data-i18n="legal_refund_link">سياسة الاسترجاع</a>
+                        <span id="legalRefundLinkWrap" class="hidden inline-flex items-center gap-x-2.5">
+                            <span class="text-slate-600">•</span>
+                            <a href="?policy=refund" onclick="event.preventDefault();IronApp.openLegalModal('refund')" class="text-emerald-400 hover:underline" data-i18n="legal_refund_link">سياسة الاسترجاع</a>
+                        </span>
                         <span class="text-slate-600">•</span>
                         <a href="?policy=privacy" onclick="event.preventDefault();IronApp.openLegalModal('privacy')" class="text-emerald-400 hover:underline" data-i18n="legal_privacy_link">سياسة الخصوصية</a>
                         <span class="text-slate-600">•</span>
@@ -394,10 +396,10 @@
                     <span id="expiredBadgeText" data-i18n="expired_badge">⏳ انتهت مدة الاشتراك</span>
                 </div>
                 <h2 id="expiredTitleText" class="text-xl sm:text-2xl font-black text-white" data-i18n="expired_title">انتهت مدة اشتراكك</h2>
-                <p id="expiredDescText" class="text-xs sm:text-sm text-gray-300 mt-2 leading-relaxed" data-i18n="expired_desc">
-                    شكراً لالتزامك يا بطل! لتجديد خطتك التدريبية والغذائية ومواصلة المتابعة مع الكوتش، يرجى تجديد الاشتراك عبر إحدى وسائل الدفع المعتمدة أدناه.
+                <p id="expiredDescText" class="text-xs sm:text-sm text-gray-300 mt-2 leading-relaxed" data-i18n="expired_desc_nopay">
+                    شكراً لالتزامك يا بطل! لمواصلة خطتك التدريبية والغذائية والمتابعة مع الكوتش، يرجى التواصل عبر واتساب لتفعيل وتحديث اشتراكك.
                 </p>
-                <div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-black" data-i18n="expired_trust_badge">
+                <div id="expiredTrustBadge" class="hidden mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-black" data-i18n="expired_trust_badge">
                     🛡️ تفعيل سريع ومضمون • اختر باقة الاشتراك المناسبة لك
                 </div>
 
@@ -407,7 +409,7 @@
                 <!-- حالة إيصال الدفع المرفوع قيد المراجعة -->
                 <div id="pendingReceiptNotice" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 mt-4 text-xs text-amber-300 font-bold"></div>
 
-                <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5 sm:p-5 my-4 sm:my-6 text-start space-y-3">
+                <div id="expiredBillingCard" class="hidden bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5 sm:p-5 my-4 sm:my-6 text-start space-y-3">
                     <!-- اختيار باقة العضوية (1 شهر 139 | 2 شهر 239 | 3 شهور 299) -->
                     <div>
                         <label class="block text-xs font-black text-gray-300 mb-2" data-i18n="tier_select_label">🎯 اختر باقة العضوية والتجديد:</label>
@@ -506,11 +508,11 @@
                     </div>
                 </div>
 
-                <div class="space-y-3">
-                    <button onclick="IronApp.openRenewPaymentModal()" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-sm rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+                <div class="space-y-3 mt-5">
+                    <button id="expiredRenewModalBtn" onclick="IronApp.openRenewPaymentModal()" class="hidden w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-sm rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
                         <span id="expiredRenewBtnText" data-i18n="expired_renew_btn">💳 الدفع الآن ورفع إيصال التحويل</span>
                     </button>
-                    <button onclick="IronApp.contactCoachWhatsapp()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-700 transition">
+                    <button onclick="IronApp.contactCoachWhatsapp()" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-sm rounded-xl shadow-lg shadow-emerald-500/20 transition">
                         <span id="expiredWaBtnText" data-i18n="expired_wa_btn">محادثة الكوتش مباشرة عبر واتساب 💬</span>
                     </button>
                 </div>
@@ -547,7 +549,7 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <button onclick="IronApp.openRenewPaymentModal()" class="px-4 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 border border-amber-300/60 shadow-lg shadow-amber-500/25 font-black text-xs rounded-xl transition flex items-center gap-1.5">
+                            <button id="homeRenewMembershipBtn" onclick="IronApp.openRenewPaymentModal()" class="hidden px-4 py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 border border-amber-300/60 shadow-lg shadow-amber-500/25 font-black text-xs rounded-xl transition flex items-center gap-1.5">
                                 <span data-i18n="home_renew_membership_btn">💳 تجديد العضوية</span>
                             </button>
                             <button onclick="IronApp.switchTab('workouts')" class="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
@@ -967,8 +969,10 @@
             </div>
             <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold">
                 <a href="?policy=terms" onclick="event.preventDefault();IronApp.openLegalModal('terms')" class="text-emerald-400 hover:underline" data-i18n="legal_terms_link">الشروط والأحكام</a>
-                <span class="text-slate-600">•</span>
-                <a href="?policy=refund" onclick="event.preventDefault();IronApp.openLegalModal('refund')" class="text-emerald-400 hover:underline" data-i18n="legal_refund_link">سياسة الاسترجاع</a>
+                <span id="globalFooterRefundWrap" class="hidden inline-flex items-center gap-x-2.5">
+                    <span class="text-slate-600">•</span>
+                    <a href="?policy=refund" onclick="event.preventDefault();IronApp.openLegalModal('refund')" class="text-emerald-400 hover:underline" data-i18n="legal_refund_link">سياسة الاسترجاع</a>
+                </span>
                 <span class="text-slate-600">•</span>
                 <a href="?policy=privacy" onclick="event.preventDefault();IronApp.openLegalModal('privacy')" class="text-emerald-400 hover:underline" data-i18n="legal_privacy_link">سياسة الخصوصية</a>
                 <span class="text-slate-600">•</span>
@@ -1541,17 +1545,17 @@
                     <button type="button" onclick="IronCoachPanel.confirmCoachRenew(30)"
                         class="p-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-center transition">
                         <div class="text-xs font-black text-emerald-300" data-i18n="tier_1m_title">1 شهر</div>
-                        <div class="text-[11px] font-bold text-gray-300 mt-0.5">+30 يوماً • 139 ر.س</div>
+                        <div class="text-[11px] font-bold text-gray-300 mt-0.5" data-i18n="tier_1m_sub">30 يوماً</div>
                     </button>
                     <button type="button" onclick="IronCoachPanel.confirmCoachRenew(60)"
                         class="p-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-center transition">
                         <div class="text-xs font-black text-emerald-300" data-i18n="tier_2m_title">2 شهر</div>
-                        <div class="text-[11px] font-bold text-gray-300 mt-0.5">+60 يوماً • 239 ر.س</div>
+                        <div class="text-[11px] font-bold text-gray-300 mt-0.5">+60 يوماً</div>
                     </button>
                     <button type="button" onclick="IronCoachPanel.confirmCoachRenew(90)"
                         class="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-center transition">
                         <div class="text-xs font-black text-amber-300" data-i18n="tier_3m_title">3 شهور 🔥</div>
-                        <div class="text-[11px] font-bold text-gray-300 mt-0.5">+90 يوماً • 299 ر.س</div>
+                        <div class="text-[11px] font-bold text-gray-300 mt-0.5">+90 يوماً</div>
                     </button>
                 </div>
                 <div class="pt-2 border-t border-slate-800 space-y-2">

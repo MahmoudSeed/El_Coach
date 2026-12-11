@@ -55,6 +55,11 @@ const IronApp = {
         return typeof IronI18n !== "undefined" ? IronI18n.t(key, vars) : key;
     },
 
+    isClientPricingEnabled() {
+        const cfg = typeof getAppConfig === "function" ? getAppConfig() : (typeof IronConfig !== "undefined" ? IronConfig : null);
+        return Boolean(cfg?.features?.clientPricingEnabled);
+    },
+
     async init() {
         // 1. تهيئة النمط (الداكن / الفاتح) واللغة (العربية / الإنجليزية) وكود الاتصال المحفوظ ودعم التثبيت PWA
         this.initTheme();
@@ -323,9 +328,11 @@ const IronApp = {
                             ${statusText}
                         </div>
                     </div>
-                    <button onclick="IronApp.openRenewPaymentModal()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 ${(user.status === "expired" || user.status === "pending") ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20 hover:bg-rose-600 animate-pulse' : 'bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 shadow-md shadow-amber-500/25'} font-black text-[11px] sm:text-xs rounded-xl transition whitespace-nowrap">
-                        ${this.t("status_renew_short")}
-                    </button>
+                    ${this.isClientPricingEnabled() ? `
+                        <button onclick="IronApp.openRenewPaymentModal()" class="px-2 sm:px-2.5 py-1 sm:py-1.5 ${(user.status === "expired" || user.status === "pending") ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20 hover:bg-rose-600 animate-pulse' : 'bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 shadow-md shadow-amber-500/25'} font-black text-[11px] sm:text-xs rounded-xl transition whitespace-nowrap">
+                            ${this.t("status_renew_short")}
+                        </button>
+                    ` : ''}
                     <button onclick="IronAuth.logout()" class="px-2 sm:px-3 py-1 sm:py-1.5 bg-slate-800 hover:bg-slate-700 text-gray-300 font-bold text-[11px] sm:text-xs rounded-xl border border-slate-700 transition whitespace-nowrap">
                         <span class="hidden sm:inline">${this.t("btn_logout")}</span> 🚪
                     </button>
@@ -354,6 +361,10 @@ const IronApp = {
         if (desktopNav) desktopNav.style.display = "none";
         if (mobileNav) mobileNav.classList.add("hidden");
 
+        const pricingOn = this.isClientPricingEnabled();
+        document.getElementById("legalRefundLinkWrap")?.classList.toggle("hidden", !pricingOn);
+        document.getElementById("globalFooterRefundWrap")?.classList.toggle("hidden", !pricingOn);
+
         if (!user) {
             authView.classList.remove("hidden");
             this.renderAuthShowcaseAndFaq();
@@ -367,19 +378,26 @@ const IronApp = {
             return;
         }
 
-        // 2. إذا كان متدرب منتهي الاشتراك أو حساب جديد بانتظار الدفع والتفعيل
+        // 2. إذا كان متدرب منتهي الاشتراك أو حساب جديد بانتظار التفعيل
         if (user.status === "expired" || user.status === "pending") {
             expiredView.classList.remove("hidden");
             const config = getAppConfig();
             const isPending = user.status === "pending";
-            document.getElementById("expiredVodafoneDisplay").innerText = config.coachInfo.vodafoneCash || "01274300663";
-            document.getElementById("expiredInstapayDisplay").innerText = config.coachInfo.instapayUser || "mahmoudsaeed291997@instapay";
-            document.getElementById("expiredStcDisplay").innerText = config.coachInfo.stcPay || "966563055827";
-            const expIbanEl = document.getElementById("expiredIbanDisplay");
-            if (expIbanEl) expIbanEl.innerText = config.coachInfo.bankIban || "SA4180000644608017933823";
-            const expBarqEl = document.getElementById("expiredBarqDisplay");
-            if (expBarqEl) expBarqEl.innerText = config.coachInfo.barqWallet || config.coachInfo.stcPay || "966563055827";
-            this.selectSubscriptionTier(this.selectedSubscriptionMonths !== undefined ? this.selectedSubscriptionMonths : 1);
+
+            document.getElementById("expiredTrustBadge")?.classList.toggle("hidden", !pricingOn);
+            document.getElementById("expiredBillingCard")?.classList.toggle("hidden", !pricingOn);
+            document.getElementById("expiredRenewModalBtn")?.classList.toggle("hidden", !pricingOn);
+
+            if (pricingOn) {
+                document.getElementById("expiredVodafoneDisplay").innerText = config.coachInfo.vodafoneCash || "01274300663";
+                document.getElementById("expiredInstapayDisplay").innerText = config.coachInfo.instapayUser || "mahmoudsaeed291997@instapay";
+                document.getElementById("expiredStcDisplay").innerText = config.coachInfo.stcPay || "966563055827";
+                const expIbanEl = document.getElementById("expiredIbanDisplay");
+                if (expIbanEl) expIbanEl.innerText = config.coachInfo.bankIban || "SA4180000644608017933823";
+                const expBarqEl = document.getElementById("expiredBarqDisplay");
+                if (expBarqEl) expBarqEl.innerText = config.coachInfo.barqWallet || config.coachInfo.stcPay || "966563055827";
+                this.selectSubscriptionTier(this.selectedSubscriptionMonths !== undefined ? this.selectedSubscriptionMonths : 1);
+            }
 
             const badgeWrap = document.getElementById("expiredBadgeWrap");
             const badgeText = document.getElementById("expiredBadgeText");
@@ -392,10 +410,10 @@ const IronApp = {
             if (isPending) {
                 if (badgeWrap) badgeWrap.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-black mb-3";
                 if (badgeText) badgeText.innerText = this.t("pending_badge");
-                if (titleText) titleText.innerText = this.t("pending_title");
-                if (descText) descText.innerText = this.t("pending_desc");
+                if (titleText) titleText.innerText = this.t(pricingOn ? "pending_title" : "pending_title_nopay");
+                if (descText) descText.innerText = this.t(pricingOn ? "pending_desc" : "pending_desc_nopay");
                 if (renewBtnText) renewBtnText.innerText = this.t("pending_activate_btn");
-                if (waBtnText) waBtnText.innerText = this.t("pending_wa_btn");
+                if (waBtnText) waBtnText.innerText = this.t(pricingOn ? "pending_wa_btn" : "pending_wa_nopay");
                 if (previewBox && user.traineeData) {
                     const tr = user.traineeData;
                     const dispName = typeof IronI18n !== "undefined" ? IronI18n.trName(tr) : tr.name;
@@ -412,7 +430,7 @@ const IronApp = {
                 if (badgeWrap) badgeWrap.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-black mb-3";
                 if (badgeText) badgeText.innerText = this.t("expired_badge");
                 if (titleText) titleText.innerText = this.t("expired_title");
-                if (descText) descText.innerText = this.t("expired_desc");
+                if (descText) descText.innerText = this.t(pricingOn ? "expired_desc" : "expired_desc_nopay");
                 if (renewBtnText) renewBtnText.innerText = this.t("expired_renew_btn");
                 if (waBtnText) waBtnText.innerText = this.t("expired_wa_btn");
                 if (previewBox) previewBox.classList.add("hidden");
@@ -420,7 +438,7 @@ const IronApp = {
             const receiptNotice = document.getElementById("pendingReceiptNotice");
             if (receiptNotice) {
                 const rec = user.traineeData?.lastRenewalReceipt;
-                if (rec && rec.status === "pending_review") {
+                if (pricingOn && rec && rec.status === "pending_review") {
                     receiptNotice.innerText = this.t("receipt_pending_banner", { file: rec.fileName || "" });
                     receiptNotice.classList.remove("hidden");
                 } else {
@@ -431,6 +449,7 @@ const IronApp = {
         }
 
         // 3. متدرب نشط
+        document.getElementById("homeRenewMembershipBtn")?.classList.toggle("hidden", !pricingOn);
         if (desktopNav) desktopNav.style.display = "";
         if (mobileNav) mobileNav.classList.remove("hidden");
 
@@ -2971,14 +2990,20 @@ const IronApp = {
     },
 
     renderLegalPolicyTab(tab = "terms") {
-        const cleanTab = ["terms", "refund", "privacy", "contact"].includes(tab) ? tab : "terms";
+        const pricingOn = this.isClientPricingEnabled();
+        let cleanTab = ["terms", "refund", "privacy", "contact"].includes(tab) ? tab : "terms";
+        if (!pricingOn && cleanTab === "refund") cleanTab = "terms";
         this.activeLegalTab = cleanTab;
 
         document.querySelectorAll("#legalPolicyTabs [data-policy-tab]").forEach(btn => {
-            const isSel = btn.getAttribute("data-policy-tab") === cleanTab;
-            btn.className = isSel
+            const tabKey = btn.getAttribute("data-policy-tab");
+            if (tabKey === "refund") {
+                btn.classList.toggle("hidden", !pricingOn);
+            }
+            const isSel = tabKey === cleanTab;
+            btn.className = `${tabKey === "refund" && !pricingOn ? "hidden " : ""}` + (isSel
                 ? "px-3 py-1.5 rounded-xl text-xs font-black border border-emerald-500 bg-emerald-500 text-slate-950 transition"
-                : "px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-950/70 text-gray-300 hover:border-slate-500 transition";
+                : "px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-950/70 text-gray-300 hover:border-slate-500 transition");
         });
 
         const body = document.getElementById("legalPolicyBody");
@@ -2997,10 +3022,10 @@ const IronApp = {
                 <h4 class="text-sm font-black text-emerald-400">Terms &amp; Conditions — IronCoach Pro</h4>
                 <p>Welcome to <strong>IronCoach Pro</strong>, a digital online coaching platform providing personalized workout plans, nutrition/macro schedules, and progress tracking.</p>
                 <ul class="list-disc ps-5 space-y-1.5">
-                    <li><strong>Plans &amp; Pricing:</strong> 1 Month (${sp.monthly ?? 139} ${curr}), 2 Months (${sp.twoMonths ?? 239} ${curr}), and 3 Months (${sp.threeMonths ?? 299} ${curr}).</li>
+                    <li><strong>${pricingOn ? "Plans &amp; Pricing" : "Coaching Plans"}:</strong> ${pricingOn ? `1 Month (${sp.monthly ?? 139} ${curr}), 2 Months (${sp.twoMonths ?? 239} ${curr}), and 3 Months (${sp.threeMonths ?? 299} ${curr}).` : "Customized training and nutrition plans coordinated and activated directly with the coach."}</li>
                     <li><strong>Personal Account Use:</strong> Subscriptions grant single-user access and may not be shared or resold.</li>
                     <li><strong>Health Notice:</strong> Training and meal guidance are for general fitness and educational purposes. Subscribers with chronic conditions or recent surgery must consult a physician prior to exercising.</li>
-                    <li><strong>Payment &amp; Activation:</strong> Subscriptions activate immediately upon verified online payment or upon coach review of manual transfer receipts.</li>
+                    <li><strong>Activation:</strong> ${pricingOn ? "Subscriptions activate immediately upon verified online payment or upon coach review of manual transfer receipts." : "Accounts and tailored coaching plans are activated directly upon coordination with Coach Mahmoud via WhatsApp."}</li>
                 </ul>
             `,
             refund: `
@@ -3036,10 +3061,10 @@ const IronApp = {
                 <h4 class="text-sm font-black text-emerald-400">الشروط والأحكام — منصة أيرون كوتش برو</h4>
                 <p>تقدم منصة <strong>أيرون كوتش برو (IronCoach Pro)</strong> خدمات رقمية عبر الإنترنت تشمل تصميم خطط التمرين الرياضية، الجداول الغذائية المحسوبة، والمتابعة الإلكترونية مع المدرب.</p>
                 <ul class="list-disc ps-5 space-y-1.5">
-                    <li><strong>الباقات والأسعار:</strong> باقة شهر واحد (${sp.monthly ?? 139} ${curr})، باقة شهرين (${sp.twoMonths ?? 239} ${curr})، وباقة 3 شهور (${sp.threeMonths ?? 299} ${curr}).</li>
+                    <li><strong>${pricingOn ? "الباقات والأسعار" : "نظام الباقات"}:</strong> ${pricingOn ? `باقة شهر واحد (${sp.monthly ?? 139} ${curr})، باقة شهرين (${sp.twoMonths ?? 239} ${curr})، وباقة 3 شهور (${sp.threeMonths ?? 299} ${curr}).` : "تصميم خطط تمرين وتغذية مخصصة لكل مشترك بالتنسيق المباشر مع الكوتش."}</li>
                     <li><strong>استخدام الحساب:</strong> الاشتراك شخصي لمستفيد واحد فقط ولا يجوز مشاركته أو إعادة بيعه.</li>
                     <li><strong>التنويه الصحي:</strong> الخطط الرياضية والغذائية ذات طابع إرشادي ولياقي؛ ويُشترط لمن يعاني من حالات صحية أو عمليات جراحية استشارة الطبيب المختص قبل البدء.</li>
-                    <li><strong>تفعيل الاشتراك:</strong> يتم تفعيل الاشتراك تلقائياً فور نجاح الدفع الإلكتروني أو بعد مراجعة الكوتش لإيصال التحويل البنكي.</li>
+                    <li><strong>تفعيل الاشتراك:</strong> ${pricingOn ? "يتم تفعيل الاشتراك تلقائياً فور نجاح الدفع الإلكتروني أو بعد مراجعة الكوتش لإيصال التحويل البنكي." : "يتم تفعيل الحساب والخطة المخصصة مباشرة بعد التواصل والتنسيق مع الكوتش عبر واتساب."}</li>
                 </ul>
             `,
             refund: `
@@ -3256,6 +3281,10 @@ const IronApp = {
     },
 
     openRenewPaymentModal() {
+        if (!this.isClientPricingEnabled()) {
+            this.contactCoachWhatsapp();
+            return;
+        }
         const config = getAppConfig();
         const vodafone = document.getElementById("renewModalVodafone");
         const instapay = document.getElementById("renewModalInstapay");
@@ -3288,6 +3317,10 @@ const IronApp = {
     },
 
     async startTapInstantPayment(btnEl = null) {
+        if (!this.isClientPricingEnabled()) {
+            this.contactCoachWhatsapp();
+            return;
+        }
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
         if (typeof IronSupabase === "undefined" || !IronSupabase.isAvailable()) {
             showToast(isEn ? "Cloud service is unavailable" : "خدمة السحابة غير متاحة حالياً", "error");
@@ -3386,6 +3419,7 @@ const IronApp = {
     },
 
     async triggerDirectTransfer(method) {
+        if (!this.isClientPricingEnabled()) return;
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
         const renewModal = document.getElementById("renewModal");
         if (renewModal && !renewModal.classList.contains("active")) {
@@ -3472,6 +3506,7 @@ const IronApp = {
 
     // رفع إيصال التحويل إلى التخزين السحابي وإرساله لمراجعة الكوتش
     async confirmRenewalPayment() {
+        if (!this.isClientPricingEnabled()) return;
         const fileInput = document.getElementById("receiptUploadInput");
         const errorBox = document.getElementById("receiptUploadError");
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
@@ -4179,7 +4214,8 @@ const IronApp = {
             }
         }
 
-        if (w.step < 14) {
+        const maxWizardStep = this.isClientPricingEnabled() ? 14 : 13;
+        if (w.step < maxWizardStep) {
             w.step++;
             this.renderSignupWizard();
         }
@@ -4258,13 +4294,14 @@ const IronApp = {
                 : await IronAuth.registerClient(payload);
 
             if (res && res.success) {
+                const pricingOn = this.isClientPricingEnabled();
                 this.selectedSubscriptionMonths = Number(w.selectedPackageMonths ?? 1);
                 const createdUsername = res.user?.username ? ` (@${res.user.username})` : "";
-                showToast(`${this.t("signup_created_toast")}${createdUsername}`, "success");
+                showToast(`${this.t(pricingOn ? "signup_created_toast" : "signup_created_toast_nopay")}${createdUsername}`, "success");
                 this.renderUserHeader(res.user);
                 this.updateImpersonationBanner(res.user);
                 this.renderAppViews(res.user);
-                if (openPayment) {
+                if (openPayment && pricingOn) {
                     this.openRenewPaymentModal();
                 }
             } else {
@@ -4284,8 +4321,9 @@ const IronApp = {
         const container = document.getElementById("signupStepWizard");
         if (!container) return;
         const isEn = typeof IronI18n !== "undefined" && IronI18n.isEn();
+        const pricingOn = this.isClientPricingEnabled();
         const w = this.signupWizard;
-        const step = Math.max(1, Math.min(14, Number(w.step) || 1));
+        const step = Math.max(1, Math.min(pricingOn ? 14 : 13, Number(w.step) || 1));
 
         let headerTitle = "";
         let counterText = "";
@@ -4709,7 +4747,7 @@ const IronApp = {
 
                     <button type="button" onclick="IronApp.nextWizardStep()"
                         class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm rounded-2xl shadow-lg shadow-emerald-500/25 hover:opacity-95 transition">
-                        ${isEn ? "Review Plan & Continue →" : "مراجعة خطتك والمتابعة للاشتراك ←"}
+                        ${pricingOn ? (isEn ? "Review Plan & Continue →" : "مراجعة خطتك والمتابعة للاشتراك ←") : (isEn ? "Review Your Plan →" : "مراجعة خطتك ←")}
                     </button>
                 </div>
             `;
@@ -4734,11 +4772,13 @@ const IronApp = {
                     </div>
                     <div class="space-y-1">
                         <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-black">
-                            👑 ${isEn ? "Premium Access" : "ميزة مميزة"}
+                            👑 ${isEn ? (pricingOn ? "Premium Access" : "Personalized Plan") : (pricingOn ? "ميزة مميزة" : "خطتك المخصصة")}
                         </span>
                         <h3 class="text-xl font-black text-white">${isEn ? "Ready to Start?" : "جاهز تبدأ؟"}</h3>
                         <p class="text-xs text-gray-300 leading-relaxed max-w-sm mx-auto">
-                            ${isEn ? "Subscribe now to unlock your tailored workout and nutrition plans with direct coaching." : "اشترك الآن واستلم خطتك التدريبية والغذائية المصممة خصيصاً لك، واستمتع بمتابعة شخصية وتحليل مستمر لتقدمك حتى تحقق هدفك."}
+                            ${pricingOn
+                                ? (isEn ? "Subscribe now to unlock your tailored workout and nutrition plans with direct coaching." : "اشترك الآن واستلم خطتك التدريبية والغذائية المصممة خصيصاً لك، واستمتع بمتابعة شخصية وتحليل مستمر لتقدمك حتى تحقق هدفك.")
+                                : (isEn ? "Save your account and tailored workout & nutrition plan now, then message Coach Mahmoud on WhatsApp to activate." : "احفظ حسابك وخطتك التدريبية والغذائية المصممة لك الآن، ثم تواصل مع الكوتش عبر واتساب لتفعيل اشتراكك والبدء فوراً.")}
                         </p>
                     </div>
                     <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5 space-y-2 text-start text-xs">
@@ -4749,14 +4789,21 @@ const IronApp = {
                             </div>
                         `).join("")}
                     </div>
-                    <button type="button" onclick="IronApp.nextWizardStep()"
-                        class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm rounded-2xl shadow-lg shadow-emerald-500/25 hover:opacity-95 transition">
-                        👑 ${isEn ? "Subscribe Now" : "اشترك الآن"}
-                    </button>
-                    <button type="button" id="wizardLaterBtn" onclick="IronApp.completeWizardAccount({ openPayment: false })"
-                        class="w-full py-2 text-xs font-bold text-gray-400 hover:text-white transition">
-                        ${isEn ? "Maybe later (Save account & pay later)" : "ربما لاحقاً"}
-                    </button>
+                    ${pricingOn ? `
+                        <button type="button" onclick="IronApp.nextWizardStep()"
+                            class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm rounded-2xl shadow-lg shadow-emerald-500/25 hover:opacity-95 transition">
+                            👑 ${isEn ? "Subscribe Now" : "اشترك الآن"}
+                        </button>
+                        <button type="button" id="wizardLaterBtn" onclick="IronApp.completeWizardAccount({ openPayment: false })"
+                            class="w-full py-2 text-xs font-bold text-gray-400 hover:text-white transition">
+                            ${isEn ? "Maybe later (Save account & pay later)" : "ربما لاحقاً"}
+                        </button>
+                    ` : `
+                        <button type="button" id="wizardLaterBtn" onclick="IronApp.completeWizardAccount({ openPayment: false })"
+                            class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm rounded-2xl shadow-lg shadow-emerald-500/25 hover:opacity-95 transition">
+                            ✅ ${isEn ? "Create Account & Continue to WhatsApp" : "إنشاء حسابك والتواصل للتفعيل"}
+                        </button>
+                    `}
                 </div>
             `;
         } else {
@@ -4802,7 +4849,7 @@ const IronApp = {
 
     async handleCompleteClientSignup(e) {
         if (e) e.preventDefault();
-        await this.completeWizardAccount({ openPayment: true });
+        await this.completeWizardAccount({ openPayment: this.isClientPricingEnabled() });
     },
 
     // =========================================================================
@@ -5010,22 +5057,28 @@ const IronApp = {
             }
         ];
 
+        const pricingOn = this.isClientPricingEnabled();
         const faqs = isEn ? [
             {
-                q: "How do I receive my workout and meal plan after subscribing?",
-                a: "Right after confirming your subscription, your custom calorie plan and assigned workout split unlock immediately inside your account with illustrated exercises."
+                q: "How do I receive my workout and meal plan?",
+                a: pricingOn
+                    ? "Right after confirming your subscription, your custom calorie plan and assigned workout split unlock immediately inside your account with illustrated exercises."
+                    : "Once your account is activated by the coach, your custom calorie plan and assigned workout split unlock immediately inside your account with illustrated exercises."
             },
             {
                 q: "Are the programs suitable for beginners or working out at home?",
-                a: "Yes. During the simple 5-step onboarding, you choose your goal, training location (Gym or Home), and level so your plan fits you safely."
+                a: "Yes. During the simple onboarding, you choose your goal, training location (Gym or Home), and level so your plan fits you safely."
             },
             {
                 q: "How do I follow up with the coach if I have questions?",
                 a: "Inside the Check-in & WhatsApp tab, you can send your weekly progress, weight, and adherence summary directly to the coach with one tap."
             },
-            {
+            pricingOn ? {
                 q: "What subscription packages are available?",
                 a: "Flexible 1-month, 2-month, and 3-month packages tailored to your goal, with quick verification and instant activation."
+            } : {
+                q: "How do I activate my account after registration?",
+                a: "After completing your registration and calculating your personalized calories and workout split, message Coach Mahmoud via WhatsApp to activate your access right away."
             },
             {
                 q: "Can I use it like a mobile app on iPhone & Android?",
@@ -5033,20 +5086,25 @@ const IronApp = {
             }
         ] : [
             {
-                q: "كيف أستلم جدولي التدريبي ونظامي الغذائي بعد الاشتراك؟",
-                a: "فور تفعيل اشتراكك تفتح خطتك الغذائية المحسوبة وجدولك التدريبي بالصور والتكرارات مباشرة داخل حسابك وتبدأ التنفيذ فوراً."
+                q: "كيف أستلم جدولي التدريبي ونظامي الغذائي؟",
+                a: pricingOn
+                    ? "فور تفعيل اشتراكك تفتح خطتك الغذائية المحسوبة وجدولك التدريبي بالصور والتكرارات مباشرة داخل حسابك وتبدأ التنفيذ فوراً."
+                    : "بمجرد تفعيل حسابك من الكوتش تفتح خطتك الغذائية المحسوبة وجدولك التدريبي بالصور والتكرارات مباشرة داخل حسابك."
             },
             {
                 q: "هل البرامج مناسبة للمبتدئين أو التمرين في المنزل؟",
-                a: "نعم بالتأكيد. خلال خطوات التسجيل الخمس تحدد هدفك ومكان تمرينك (جيم أو منزل أو تأهيل) ليتم ضبط البرنامج الأنسب لمستواك."
+                a: "نعم بالتأكيد. خلال خطوات التسجيل تحدد هدفك ومكان تمرينك (جيم أو منزل أو تأهيل) ليتم ضبط البرنامج الأنسب لمستواك."
             },
             {
                 q: "كيف أتابع مع الكوتش لو احتجت تعديل أو استفسار؟",
                 a: "من تبويب «المتابعة والواتساب» داخل حسابك ترسل ملخص التزامك وأوزانك مباشرة للكوتش وتتابع معه أولاً بأول."
             },
-            {
+            pricingOn ? {
                 q: "ما هي الباقات المتوفرة وكيف يتم التفعيل؟",
                 a: "تتوفر باقات مرنة تناسب هدفك (شهر واحد، شهرين، و3 شهور) مع تفعيل سريع بعد إتمام الدفع أو رفع الإيصال."
+            } : {
+                q: "كيف يتم تفعيل حسابي بعد التسجيل؟",
+                a: "بعد إكمال خطوات التسجيل وحساب سعراتك وبرنامجك داخل التطبيق، تواصل مباشرة مع الكوتش عبر واتساب لتفعيل الحساب فوراً."
             },
             {
                 q: "هل يعمل الموقع كتطبيق على الآيفون والأندرويد؟",
@@ -5070,7 +5128,7 @@ const IronApp = {
                         </button>
                         <button type="button" onclick="IronApp.switchAuthMode('signup'); document.getElementById('authCardContainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });"
                             class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/20 hover:opacity-90 transition">
-                            ✨ ${isEn ? "Start Your Plan Now" : "ابدأ اشتراكك الآن"}
+                            ✨ ${isEn ? (pricingOn ? "Start Your Plan Now" : "Create Account Now") : (pricingOn ? "ابدأ اشتراكك الآن" : "أنشئ حسابك الآن")}
                         </button>
                     </div>
                 </div>
